@@ -140,7 +140,7 @@ api.MapGet("/posts/{id:long}/comments", (long id, SocialService social, Cancella
 api.MapPost("/posts/{id:long}/comments", async (long id, NewComment body, SocialService social, CancellationToken ct) =>
 {
     if (string.IsNullOrWhiteSpace(body.Text) || body.Text.Length > 280) return Results.BadRequest("1 to 280 characters");
-    return await social.AddCommentAsync(id, body, ct) is { } cid ? Results.Created($"/api/posts/{id}/comments/{cid}", new { id = cid }) : Results.NotFound();
+    return await social.AddCommentAsync(id, body, ct) is { } c ? Results.Created($"/api/posts/{id}/comments/{c.Id}", c) : Results.NotFound();
 });
 
 api.MapPost("/posts/{id:long}/retweet", async (long id, RetweetBody body, SocialService social, CancellationToken ct) =>

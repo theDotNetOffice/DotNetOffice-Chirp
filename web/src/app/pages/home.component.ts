@@ -160,9 +160,9 @@ export class HomeComponent implements OnInit {
   addComment(p: FeedItem) {
     const t = this.reply.trim();
     if (!t) return;
-    this.api.addComment(p.id, t).subscribe(() => {
+    this.api.addComment(p.id, t).subscribe(r => {
       this.reply = ''; this.bump(p.id, x => ({ ...x, comments: x.comments + 1 }));
-      this.api.comments(p.id).subscribe(r => { this.commentTrace.set(r.trace); this.comments.set(r.data ?? []); });
+      if (r.data) this.comments.update(list => [r.data!, ...list]);   // show my reply at once
     });
   }
 
