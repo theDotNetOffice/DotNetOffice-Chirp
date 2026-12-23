@@ -55,7 +55,7 @@ export class ApiService {
   like(id: number) { return this.post<void>(`/api/posts/${id}/like`, {}); }
   retweet(id: number) { return this.post<{ retweets: number | null }>(`/api/posts/${id}/retweet`, { userId: this.userId() }); }
   comments(id: number) { return this.get<Comment[]>(`/api/posts/${id}/comments`); }
-  addComment(id: number, text: string) { return this.post<{ id: number }>(`/api/posts/${id}/comments`, { authorId: this.userId(), text }); }
+  addComment(id: number, text: string) { return this.post<Comment>(`/api/posts/${id}/comments`, { authorId: this.userId(), text }); }
   updateBio(id: number, bio: string) { return this.put<void>(`/api/users/${id}/bio`, { bio }); }
   warm() { return this.post<{ warmed: number }>('/api/admin/warm', {}); }
   flush() { return this.post<unknown>('/api/admin/flush', {}); }
