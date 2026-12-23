@@ -49,11 +49,12 @@ h2=$(curl -s -D - -o /dev/null localhost:8080/api/trending | tr -d '\r')
 echo "$h1" | grep -i "cache-control: public" >/dev/null || { fail=1; echo "::error::step 12 trending has no Cache-Control: $h1"; }
 echo "$h2" | grep -i "x-edge-cache: HIT" >/dev/null || { fail=1; echo "::error::edge cache not HIT: $h2"; }
 before=$(docker compose exec -T postgres psql -U chirp -d chirp -tAc "select likes from posts where id=2")
-for i in $(seq 1 25); do curl -s -o /dev/null -X POST -H "X-User-Id: $((100+i))" localhost:8080/api/posts/2/like; done
+codes=""; for i in $(seq 1 25); do codes="$codes $(curl -s -o /dev/null -w '%{http_code}' -X POST -d '' -H "X-User-Id: $((100+i))" localhost:8080/api/posts/2/like)"; done
+echo "like status codes:$codes"
 sleep 5
 after=$(docker compose exec -T postgres psql -U chirp -d chirp -tAc "select likes from posts where id=2")
 echo "write-behind: likes $before -> $after"
-if [ "$((after-before))" -ne 25 ]; then fail=1; echo "::error::write-behind lost likes: $before -> $after"
+if [ "$((after-before))" -ne 25 ]; then fail=1; echo "::error::write-behind lost likes: $before -> $after (codes:$codes)"
   docker compose exec -T redis redis-cli KEYS 'likes*' | while read -r l; do echo "::error::REDIS key $l"; done
   docker compose logs api1 api2 2>&1 | grep -iE "like|flush|write-behind" | tail -6 | while read -r l; do echo "::error::LIKELOG ${l:0:400}"; done
 fi
