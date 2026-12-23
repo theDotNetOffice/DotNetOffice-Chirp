@@ -1,0 +1,5 @@
+{
+  "/api": { "target": "http://localhost:8080", "secure": false },
+  "/m1": { "target": "http://localhost:8080", "secure": false },
+  "/m2": { "target": "http://localhost:8080", "secure": false }
+}

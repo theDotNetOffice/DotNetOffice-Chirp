@@ -1,0 +1,65 @@
+# DotNetOffice Chirp — everything runs in Docker. You only need Docker Desktop.
+#   http://localhost:8080            the app (Angular)
+#   http://localhost:8080/dashboard  the live Cache Dashboard
+# The step is chosen in .env (CHIRP_STEP=0..11); scripts/run-step.ps1 sets it for you.
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: chirp
+      POSTGRES_USER: chirp
+      POSTGRES_PASSWORD: chirp
+    volumes:
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U chirp -d chirp"]
+      interval: 3s
+      retries: 60
+    mem_limit: 512m
+
+  redis:
+    image: redis:7-alpine
+    # Part 10: a memory limit + an eviction policy (least recently used)
+    command: ["redis-server", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru", "--save", ""]
+    mem_limit: 128m
+
+  api1: &api
+    build: ./src/Chirp.Api
+    environment:
+      CHIRP_STEP: ${CHIRP_STEP:-0}
+      INSTANCE_NAME: api1
+      DB_LATENCY_MS: ${DB_LATENCY_MS:-25}
+      DB_POOL_SIZE: ${DB_POOL_SIZE:-20}
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_started }
+    mem_limit: 512m
+
+  api2:
+    <<: *api
+    environment:
+      CHIRP_STEP: ${CHIRP_STEP:-0}
+      INSTANCE_NAME: api2
+      DB_LATENCY_MS: ${DB_LATENCY_MS:-25}
+      DB_POOL_SIZE: ${DB_POOL_SIZE:-20}
+
+  # Angular app + load balancer (round robin over api1 and api2)
+  web:
+    build: ./web
+    ports: ["8080:80"]
+    depends_on: [api1, api2]
+
+  # load tests: docker compose run --rm k6 run /scripts/feed.js
+  k6:
+    image: grafana/k6:latest
+    profiles: ["tools"]
+    volumes:
+      - ./loadtest:/scripts:ro
+    environment:
+      BASE_URL: http://web
+    depends_on: [web]
+
+volumes:
+  pgdata:
