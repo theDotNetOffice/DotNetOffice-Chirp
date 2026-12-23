@@ -53,7 +53,10 @@ for i in $(seq 1 25); do curl -s -o /dev/null -X POST -H "X-User-Id: $((100+i))"
 sleep 5
 after=$(docker compose exec -T postgres psql -U chirp -d chirp -tAc "select likes from posts where id=2")
 echo "write-behind: likes $before -> $after"
-[ "$((after-before))" -eq 25 ] || { fail=1; echo "::error::write-behind lost likes: $before -> $after"; }
+if [ "$((after-before))" -ne 25 ]; then fail=1; echo "::error::write-behind lost likes: $before -> $after"
+  docker compose exec -T redis redis-cli KEYS 'likes*' | while read -r l; do echo "::error::REDIS key $l"; done
+  docker compose logs api1 api2 2>&1 | grep -iE "like|flush|write-behind" | tail -6 | while read -r l; do echo "::error::LIKELOG ${l:0:400}"; done
+fi
 curl -s localhost:8080/m1/api/metrics | grep -q '"lru"' || { fail=1; echo "::error::no lru stats in metrics"; }
 echo "== redis down on step 11"
 docker compose stop redis >/dev/null 2>&1; sleep 3
