@@ -213,8 +213,17 @@ def main():
 
         def want(x): return not only or x in only
 
-        if only == {"12"}:
-            run12(b); b.close(); log("ALL DONE"); return
+        if only and only <= {"12", "11r"}:
+            if "11r" in only:   # re-record the Redis outage (step 10 vs step 11)
+                set_step(10)
+                def outage():
+                    time.sleep(20); sh("docker compose stop redis", check=False)
+                    time.sleep(20); sh("docker compose start redis", check=False)
+                load_clip(b, "mixed", "B12_step11_before", env=("DURATION=60s",), during=outage)
+                set_step(11)
+                load_clip(b, "mixed", "B12_step11_after", env=("DURATION=60s",), during=outage)
+            if "12" in only: run12(b)
+            b.close(); log("ALL DONE"); return
 
         # ---------- STEP 0 ----------
         set_step(0)
