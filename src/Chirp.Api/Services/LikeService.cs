@@ -1,4 +1,5 @@
 using Chirp.Api.Infrastructure;
+using Chirp.Api.Caching;
 using StackExchange.Redis;
 
 namespace Chirp.Api.Services;
@@ -9,7 +10,7 @@ namespace Chirp.Api.Services;
 /// Step 12: write-behind. A like only increments a counter in Redis; LikeFlusher writes all
 /// pending likes to PostgreSQL in ONE batch every 2 seconds.
 /// </summary>
-public sealed class LikeService(Db db, Steps steps, IConnectionMultiplexer redis, Metrics metrics)
+public sealed class LikeService(Db db, Steps steps, IConnectionMultiplexer redis, Metrics metrics, RedisCircuit circuit)
 {
     public const string Pending = "likes:pending";
 
@@ -21,7 +22,16 @@ public sealed class LikeService(Db db, Steps steps, IConnectionMultiplexer redis
             await db.ExecuteAsync(Sql.LikeOne, new { id = postId }, ct);   // 1 like = 1 database write
             return;
         }
-        await redis.GetDatabase().HashIncrementAsync(Pending, postId);   // fast: just a counter in Redis
+        try
+        {
+            if (circuit.Open) throw new RedisConnectionException(ConnectionFailureType.UnableToConnect, "circuit open");
+            await redis.GetDatabase().HashIncrementAsync(Pending, postId);   // fast: just a counter in Redis
+        }
+        catch (RedisException ex)
+        {
+            circuit.Trip(ex);
+            await db.ExecuteAsync(Sql.LikeOne, new { id = postId }, ct);     // Redis down: write directly, never lose the like
+        }
     }
 
     public async Task<long> PendingAsync()

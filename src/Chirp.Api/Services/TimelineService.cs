@@ -11,7 +11,7 @@ namespace Chirp.Api.Services;
 ///  - Reading:      my ready-made list + a few fresh celebrity posts, merged and sorted.
 /// If Redis is down (step 11), we fall back to the normal pull query.
 /// </summary>
-public sealed class TimelineService(Db db, IConnectionMultiplexer redis, ICacheStrategy cache, IServiceProvider sp, ILogger<TimelineService> log)
+public sealed class TimelineService(Db db, IConnectionMultiplexer redis, ICacheStrategy cache, IServiceProvider sp, ILogger<TimelineService> log, Steps steps, RedisCircuit circuit)
 {
     const int Keep = 200;
     static string Tl(int userId) => $"tl:{userId}";
@@ -19,6 +19,7 @@ public sealed class TimelineService(Db db, IConnectionMultiplexer redis, ICacheS
     public async Task FanOutOnWriteAsync(long postId, User author, CancellationToken ct)
     {
         if (author.IsCelebrity) return;   // celebrity -> pulled at read time instead
+        if (steps.ResilientRedis && circuit.Open) return;   // STEP 11: Redis is down, the list is rebuilt later
 
         var followers = await db.QueryAsync<int>(Sql.FollowerIds, new { authorId = author.Id }, ct);
         var batch = redis.GetDatabase().CreateBatch();
@@ -34,6 +35,8 @@ public sealed class TimelineService(Db db, IConnectionMultiplexer redis, ICacheS
 
     public async Task<List<FeedItem>> ReadAsync(int userId, CancellationToken ct)
     {
+        // STEP 11: breaker open -> don't even try Redis, use the cached pull feed
+        if (steps.ResilientRedis && circuit.Open) return await FallbackAsync(userId, ct);
         try
         {
             var rdb = redis.GetDatabase();
@@ -65,10 +68,15 @@ public sealed class TimelineService(Db db, IConnectionMultiplexer redis, ICacheS
         catch (Exception ex) when (ex is RedisException or TimeoutException)
         {
             log.LogWarning("Timeline in Redis unavailable ({Error}); pulling from the database", ex.GetType().Name);
+            if (steps.ResilientRedis) { circuit.Trip(ex); return await FallbackAsync(userId, ct); }
             var feed = sp.GetRequiredService<FeedService>();
             return await feed.LoadFromDbAsync(userId, ct);
         }
     }
+
+    // pull model through the cache: HybridCache keeps it in memory (L1) while Redis is away
+    Task<List<FeedItem>> FallbackAsync(int userId, CancellationToken ct) =>
+        cache.GetOrCreateAsync($"feed:{userId}", t => sp.GetRequiredService<FeedService>().LoadFromDbAsync(userId, t), FeedService.Ttl, ct);
 
     async Task<List<FeedItem>> PostDetailsAsync(List<long> ids, CancellationToken ct)
     {
