@@ -31,7 +31,7 @@ Then open:
 
 macOS / Linux: use `./scripts/run-step.sh 0` and `./scripts/load-test.sh feed`.
 
-## The 12 steps
+## The 13 steps (0 to 12)
 
 One codebase. `CHIRP_STEP` (set by `run-step.ps1`) switches each technique on, and every technique lives in its own file.
 
