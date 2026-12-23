@@ -43,6 +43,8 @@ public static class Sql
 
     public const string InsertPost = "INSERT INTO posts (author_id, text) VALUES (@authorId, @text) RETURNING id";
 
+    public const string LikeOne = "UPDATE posts SET likes = likes + 1 WHERE id = @id";
+    public const string LikeBatch = "UPDATE posts p SET likes = p.likes + v.n FROM unnest(@ids, @counts) AS v(id, n) WHERE p.id = v.id";
     public const string UpdateBio = "UPDATE users SET bio = @bio WHERE id = @id";
 
     public const string WhoToFollow = """

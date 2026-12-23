@@ -1,7 +1,7 @@
 namespace Chirp.Api;
 
 /// <summary>
-/// The demo is ONE codebase. CHIRP_STEP (0..11) switches on each caching technique,
+/// The demo is ONE codebase. CHIRP_STEP (0..12) switches on each caching technique,
 /// so every step of the video builds on the one before it.
 /// </summary>
 public sealed class Steps
@@ -19,7 +19,8 @@ public sealed class Steps
         "Penetration: null caching + Bloom filter",   // 8
         "Fan-in + fan-out",                           // 9
         "Fan-out on write vs read (timeline)",        // 10
-        "Production: Redis down + monitoring"         // 11
+        "Production: Redis down + monitoring",        // 11
+        "Bonus: edge cache, write-behind, our own LRU" // 12
     ];
 
     public int Current { get; }
@@ -47,4 +48,7 @@ public sealed class Steps
     public bool ParallelFanOut => Current >= 9;       // home page calls in parallel with timeouts
     public bool TimelinePush => Current >= 10;        // fan-out on write (push) + pull for celebrities
     public bool ResilientRedis => Current >= 11;      // survive Redis going down
+    public bool HttpCaching => Current >= 12;         // Cache-Control -> browser + edge (nginx as a CDN)
+    public bool WriteBehind => Current >= 12;         // likes: Redis counter now, database later in batches
+    public bool OwnLru => Current >= 12;              // our own LRU cache for the hottest posts
 }

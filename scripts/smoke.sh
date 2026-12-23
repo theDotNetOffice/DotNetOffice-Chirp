@@ -24,7 +24,7 @@ step() {
 docker compose up -d --build
 echo "waiting for the seed..."
 for i in $(seq 1 120); do curl -sf localhost:8080/api/trending >/dev/null && break; sleep 3; done
-for s in 0 1 2 3 5 8 9 10 11; do
+for s in 0 1 2 3 5 8 9 10 11 12; do
   step $s
   check 200 GET /api/feed/21
   check 200 GET /api/feed/21
@@ -41,7 +41,20 @@ for s in 0 1 2 3 5 8 9 10 11; do
   check 200 GET /m1/api/metrics
   check 200 GET /m2/api/metrics
   check 200 POST /api/admin/warm '{}'
+  check 202 POST /api/posts/1/like '{}'
 done
+echo "== step 12 extras"
+h1=$(curl -s -D - -o /dev/null localhost:8080/api/trending | tr -d '\r'); sleep 0.3
+h2=$(curl -s -D - -o /dev/null localhost:8080/api/trending | tr -d '\r')
+echo "$h1" | grep -i "cache-control: public" >/dev/null || { fail=1; echo "::error::step 12 trending has no Cache-Control: $h1"; }
+echo "$h2" | grep -i "x-edge-cache: HIT" >/dev/null || { fail=1; echo "::error::edge cache not HIT: $h2"; }
+before=$(docker compose exec -T postgres psql -U chirp -d chirp -tAc "select likes from posts where id=2")
+for i in $(seq 1 25); do curl -s -o /dev/null -X POST -H "X-User-Id: $((100+i))" localhost:8080/api/posts/2/like; done
+sleep 5
+after=$(docker compose exec -T postgres psql -U chirp -d chirp -tAc "select likes from posts where id=2")
+echo "write-behind: likes $before -> $after"
+[ "$((after-before))" -eq 25 ] || { fail=1; echo "::error::write-behind lost likes: $before -> $after"; }
+curl -s localhost:8080/m1/api/metrics | grep -q '"lru"' || { fail=1; echo "::error::no lru stats in metrics"; }
 echo "== redis down on step 11"
 docker compose stop redis >/dev/null 2>&1; sleep 3
 check 200 GET /api/feed/22
