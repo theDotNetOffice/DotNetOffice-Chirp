@@ -8,16 +8,11 @@ namespace Chirp.Api.Caching;
 /// calling it for 10 seconds (a tiny circuit breaker), so a Redis outage is NOT a site outage.
 /// HybridCache keeps serving from L1 memory, and the database is protected by its pool limit.
 /// </summary>
-public sealed class SafeDistributedCache(IDistributedCache inner, ILogger<SafeDistributedCache> log) : IDistributedCache
+public sealed class SafeDistributedCache(IDistributedCache inner, RedisCircuit circuit) : IDistributedCache
 {
-    long _openUntil;   // circuit open until this tick count
-    bool Open => Environment.TickCount64 < Interlocked.Read(ref _openUntil);
+    bool Open => circuit.Open;                     // the breaker is shared with timelines and locks
 
-    void Trip(Exception ex)
-    {
-        Interlocked.Exchange(ref _openUntil, Environment.TickCount64 + 10_000);
-        log.LogWarning("Redis unavailable ({Error}); serving from memory + database for 10 s", ex.GetType().Name);
-    }
+    void Trip(Exception ex) => circuit.Trip(ex);   // Redis failed: open the breaker for 10 s
 
     public byte[]? Get(string key)
     {

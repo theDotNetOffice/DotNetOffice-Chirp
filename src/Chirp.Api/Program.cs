@@ -18,10 +18,14 @@ builder.Services.AddSingleton<Db>();
 // ---------- Redis (always running as infrastructure; used for caching from step 2) ----------
 var redisCs = builder.Configuration.GetConnectionString("Redis")
               ?? "redis:6379,abortConnect=false,connectTimeout=2000,syncTimeout=1000,allowAdmin=true";
-var mux = ConnectionMultiplexer.Connect(redisCs);
+var redisOptions = ConfigurationOptions.Parse(redisCs);
+// STEP 11: when Redis is down, fail at once instead of queueing commands until a timeout
+if (steps.ResilientRedis) redisOptions.BacklogPolicy = BacklogPolicy.FailFast;
+var mux = ConnectionMultiplexer.Connect(redisOptions);
 builder.Services.AddSingleton<IConnectionMultiplexer>(mux);
 
 builder.Services.AddMemoryCache();
+builder.Services.AddSingleton<RedisCircuit>();
 builder.Services.AddSingleton<IDistributedCache>(sp =>
 {
     IDistributedCache redis = new RedisCache(Options.Create(new RedisCacheOptions
@@ -30,7 +34,7 @@ builder.Services.AddSingleton<IDistributedCache>(sp =>
         ConnectionMultiplexerFactory = () => Task.FromResult<IConnectionMultiplexer>(mux)
     }));
     // STEP 11: survive Redis going down
-    return steps.ResilientRedis ? new SafeDistributedCache(redis, sp.GetRequiredService<ILogger<SafeDistributedCache>>()) : redis;
+    return steps.ResilientRedis ? new SafeDistributedCache(redis, sp.GetRequiredService<RedisCircuit>()) : redis;
 });
 builder.Services.AddHybridCache();   // uses the IDistributedCache above (Redis) as its L2
 
