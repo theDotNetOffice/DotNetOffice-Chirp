@@ -47,7 +47,7 @@ public sealed class FeedService(Db db, ICacheStrategy cache, UserService users, 
             .Select(p =>
             {
                 var a = authors[p.AuthorId];
-                return new FeedItem(p.Id, p.Text, p.Likes, p.CreatedAt, a.Id, a.Handle, a.Name, a.IsCelebrity);
+                return new FeedItem(p.Id, p.Text, p.Likes, p.CreatedAt, a.Id, a.Handle, a.Name, a.IsCelebrity, p.Comments, p.Retweets);
             }).ToList();
     }
 }

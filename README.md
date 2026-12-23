@@ -31,7 +31,7 @@ Then open:
 
 macOS / Linux: use `./scripts/run-step.sh 0` and `./scripts/load-test.sh feed`.
 
-## The 12 steps
+## The 13 steps (0 to 12)
 
 One codebase. `CHIRP_STEP` (set by `run-step.ps1`) switches each technique on, and every technique lives in its own file.
 
@@ -48,7 +48,8 @@ One codebase. `CHIRP_STEP` (set by `run-step.ps1`) switches each technique on, a
 | 8 | Penetration: null caching + Bloom filter | `Services/PostService.cs`, `Caching/BloomFilter.cs` | `penetration` | 18 |
 | 9 | Fan-in (batching) + fan-out (parallel, timeout) | `Services/FeedService.cs`, `Services/HomeService.cs` | `home` | 19, 20 |
 | 10 | Fan-out on write vs read (timeline) | `Services/TimelineService.cs` | `timeline` | 21 |
-| 11 | Production: Redis down | `Caching/SafeDistributedCache.cs` | `mixed` + `scripts/redis-down.ps1` | 23 |
+| 11 | Production: Redis down | `Caching/SafeDistributedCache.cs`, `Caching/RedisCircuit.cs` | `mixed` + `scripts/redis-down.ps1` | 23 |
+| 12 | Bonus: edge cache, write-behind, our own LRU | `web/nginx.conf`, `Services/LikeService.cs`, `Caching/LruCache.cs` | `edge`, `likes`, `lru` | 2, 5, 6, 7, 11, 22 |
 
 Run a load test while the dashboard is open:
 

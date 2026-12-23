@@ -5,12 +5,13 @@ public static class Sql
 {
     public const string FeedItemColumns = """
         p.id AS Id, p.text AS Text, p.likes AS Likes, p.created_at AS CreatedAt,
-        u.id AS AuthorId, u.handle AS AuthorHandle, u.name AS AuthorName, u.is_celebrity AS AuthorIsCelebrity
+        u.id AS AuthorId, u.handle AS AuthorHandle, u.name AS AuthorName, u.is_celebrity AS AuthorIsCelebrity,
+        p.comments AS Comments, p.retweets AS Retweets
         """;
 
     // Home feed (fan-out on READ / pull): latest posts from everyone I follow
     public const string FeedPosts = """
-        SELECT p.id, p.author_id, p.text, p.likes, p.created_at
+        SELECT p.id, p.author_id, p.text, p.likes, p.comments, p.retweets, p.created_at
         FROM posts p
         JOIN follows f ON f.followee_id = p.author_id
         WHERE f.follower_id = @userId
@@ -43,6 +44,20 @@ public static class Sql
 
     public const string InsertPost = "INSERT INTO posts (author_id, text) VALUES (@authorId, @text) RETURNING id";
 
+    // comments + retweets
+    public const string CommentsByPost = """
+        SELECT c.id AS Id, c.post_id AS PostId, u.id AS AuthorId, u.name AS AuthorName, u.handle AS AuthorHandle, c.text AS Text, c.created_at AS CreatedAt
+        FROM comments c JOIN users u ON u.id = c.author_id
+        WHERE c.post_id = @postId ORDER BY c.created_at DESC LIMIT 50
+        """;
+    public const string InsertComment = """
+        WITH c AS (INSERT INTO comments (post_id, author_id, text) SELECT @postId, @authorId, @text WHERE EXISTS (SELECT 1 FROM posts WHERE id = @postId) RETURNING id)
+        UPDATE posts SET comments = comments + 1 WHERE id = @postId AND EXISTS (SELECT 1 FROM c) RETURNING (SELECT id FROM c)
+        """;
+    public const string InsertRetweet = """
+        WITH r AS (INSERT INTO retweets (user_id, post_id) SELECT @userId, @postId WHERE EXISTS (SELECT 1 FROM posts WHERE id = @postId) ON CONFLICT DO NOTHING RETURNING post_id)
+        UPDATE posts SET retweets = retweets + 1 WHERE id IN (SELECT post_id FROM r) RETURNING retweets
+        """;
     public const string LikeOne = "UPDATE posts SET likes = likes + 1 WHERE id = @id";
     public const string LikeBatch = "UPDATE posts p SET likes = p.likes + v.n FROM unnest(@ids, @counts) AS v(id, n) WHERE p.id = v.id";
     public const string UpdateBio = "UPDATE users SET bio = @bio WHERE id = @id";

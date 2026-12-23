@@ -3,7 +3,8 @@ import { HttpClient, HttpErrorResponse, HttpHeaders, HttpResponse } from '@angul
 import { Observable, catchError, map, of } from 'rxjs';
 
 export interface User { id: number; handle: string; name: string; bio: string; followers: number; isCelebrity: boolean; }
-export interface FeedItem { id: number; text: string; likes: number; createdAt: string; authorId: number; authorHandle: string; authorName: string; authorIsCelebrity: boolean; }
+export interface FeedItem { id: number; text: string; likes: number; createdAt: string; authorId: number; authorHandle: string; authorName: string; authorIsCelebrity: boolean; comments: number; retweets: number; }
+export interface Comment { id: number; postId: number; authorId: number; authorName: string; authorHandle: string; text: string; createdAt: string; }
 export interface Profile { user: User; postCount: number; following: number; }
 export interface HomePage { me: Profile | null; feed: FeedItem[]; trending: FeedItem[]; whoToFollow: User[]; notes: string[]; }
 export interface StepInfo { step: number; name: string; instance: string; cache: string; }
@@ -51,6 +52,10 @@ export class ApiService {
   postById(id: number) { return this.get<FeedItem>(`/api/posts/${id}`); }
   randomUser() { return this.get<{ id: number }>('/api/users/random'); }
   createPost(text: string) { return this.post<{ id: number }>('/api/posts', { authorId: this.userId(), text }); }
+  like(id: number) { return this.post<void>(`/api/posts/${id}/like`, {}); }
+  retweet(id: number) { return this.post<{ retweets: number | null }>(`/api/posts/${id}/retweet`, { userId: this.userId() }); }
+  comments(id: number) { return this.get<Comment[]>(`/api/posts/${id}/comments`); }
+  addComment(id: number, text: string) { return this.post<{ id: number }>(`/api/posts/${id}/comments`, { authorId: this.userId(), text }); }
   updateBio(id: number, bio: string) { return this.put<void>(`/api/users/${id}/bio`, { bio }); }
   warm() { return this.post<{ warmed: number }>('/api/admin/warm', {}); }
   flush() { return this.post<unknown>('/api/admin/flush', {}); }

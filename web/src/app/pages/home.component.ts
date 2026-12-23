@@ -2,7 +2,7 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { ApiService, FeedItem, Trace, User } from '../api.service';
+import { ApiService, Comment, FeedItem, Trace, User } from '../api.service';
 
 @Component({
   selector: 'app-home',
@@ -36,7 +36,22 @@ import { ApiService, FeedItem, Trace, User } from '../api.service';
               @if (p.authorIsCelebrity) { <span class="verified">✔</span> }
               <span class="muted">&#64;{{ p.authorHandle }} · {{ p.createdAt | date:'d MMM, HH:mm' }}</span></div>
             <div class="text">{{ p.text }}</div>
-            <div class="muted small">♡ {{ p.likes | number }} · post #{{ p.id }}</div>
+            <div class="actions">
+              <button class="act" [class.on]="open() === p.id" (click)="toggleComments(p)">💬 {{ p.comments | number }}</button>
+              <button class="act rt" [class.on]="retweeted().has(p.id)" (click)="retweet(p)">🔁 {{ p.retweets | number }}</button>
+              <button class="act like" [class.on]="liked().has(p.id)" (click)="like(p)">{{ liked().has(p.id) ? '❤️' : '♡' }} {{ p.likes | number }}</button>
+              <span class="grow"></span><span class="muted small">post #{{ p.id }}</span>
+            </div>
+            @if (open() === p.id) {
+              <div class="comments">
+                <div class="row"><input [(ngModel)]="reply" maxlength="280" placeholder="Post your reply" (keyup.enter)="addComment(p)"><button (click)="addComment(p)" [disabled]="!reply.trim()">Reply</button></div>
+                @if (commentTrace(); as t) { <div class="tracebar small"><span class="badge" [class]="t.cache">{{ t.cache }}</span> {{ t.call }} · {{ t.totalMs }} ms · {{ t.server }}</div> }
+                @for (c of comments(); track c.id) {
+                  <div class="comment"><div class="avatar sm" [style.background]="color(c.authorId)">{{ c.authorName[0] }}</div>
+                    <div><b>{{ c.authorName }}</b> <span class="muted small">&#64;{{ c.authorHandle }} · {{ c.createdAt | date:'d MMM, HH:mm' }}</span><div class="small">{{ c.text }}</div></div></div>
+                } @empty { <div class="muted small">No replies yet. Be the first!</div> }
+              </div>
+            }
           </div>
         </article>
       } @empty { <div class="card muted">No posts loaded.</div> }
@@ -79,7 +94,13 @@ export class HomeComponent implements OnInit {
   feedTrace = signal<Trace | null>(null);
   trendTrace = signal<Trace | null>(null);
   postTrace = signal<Trace | null>(null);
+  liked = signal(new Set<number>());
+  retweeted = signal(new Set<number>());
+  open = signal<number | null>(null);
+  comments = signal<Comment[]>([]);
+  commentTrace = signal<Trace | null>(null);
   text = '';
+  reply = '';
   postId: number | null = null;
 
   ngOnInit() { this.loadFeed(); this.loadTrending(); }
@@ -109,7 +130,40 @@ export class HomeComponent implements OnInit {
   chirp() {
     const t = this.text.trim();
     if (!t) return;
-    this.api.createPost(t).subscribe(() => { this.text = ''; this.loadFeed(); });
+    this.api.createPost(t).subscribe(r => {
+      this.text = '';
+      // show my new chirp at the top right away (like Twitter), then load it from the server
+      if (r.data) this.api.postById(r.data.id).subscribe(x => { if (x.data) this.feed.update(f => [x.data!, ...f]); });
+    });
+  }
+
+  private bump(id: number, f: (p: FeedItem) => FeedItem) { this.feed.update(list => list.map(p => p.id === id ? f(p) : p)); }
+
+  like(p: FeedItem) {
+    if (this.liked().has(p.id)) return;
+    this.liked.update(s => new Set(s).add(p.id)); this.bump(p.id, x => ({ ...x, likes: x.likes + 1 }));
+    this.api.like(p.id).subscribe();
+  }
+
+  retweet(p: FeedItem) {
+    if (this.retweeted().has(p.id)) return;
+    this.retweeted.update(s => new Set(s).add(p.id)); this.bump(p.id, x => ({ ...x, retweets: x.retweets + 1 }));
+    this.api.retweet(p.id).subscribe();
+  }
+
+  toggleComments(p: FeedItem) {
+    if (this.open() === p.id) { this.open.set(null); return; }
+    this.open.set(p.id); this.comments.set([]); this.reply = '';
+    this.api.comments(p.id).subscribe(r => { this.commentTrace.set(r.trace); this.comments.set(r.data ?? []); });
+  }
+
+  addComment(p: FeedItem) {
+    const t = this.reply.trim();
+    if (!t) return;
+    this.api.addComment(p.id, t).subscribe(() => {
+      this.reply = ''; this.bump(p.id, x => ({ ...x, comments: x.comments + 1 }));
+      this.api.comments(p.id).subscribe(r => { this.commentTrace.set(r.trace); this.comments.set(r.data ?? []); });
+    });
   }
 
   color(id: number) { return `hsl(${(id * 47) % 360} 70% 45%)`; }

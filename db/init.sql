@@ -15,7 +15,25 @@ CREATE TABLE posts (
     author_id   int NOT NULL REFERENCES users(id),
     text        text NOT NULL,
     likes       int NOT NULL DEFAULT 0,
+    comments    int NOT NULL DEFAULT 0,
+    retweets    int NOT NULL DEFAULT 0,
     created_at  timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE comments (
+    id          bigserial PRIMARY KEY,
+    post_id     bigint NOT NULL REFERENCES posts(id),
+    author_id   int NOT NULL REFERENCES users(id),
+    text        text NOT NULL,
+    created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX comments_post ON comments (post_id, created_at DESC);
+
+CREATE TABLE retweets (
+    user_id     int NOT NULL REFERENCES users(id),
+    post_id     bigint NOT NULL REFERENCES posts(id),
+    created_at  timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (user_id, post_id)
 );
 
 CREATE TABLE follows (
@@ -69,6 +87,18 @@ SELECT CASE WHEN random() < 0.05 THEN 1 + floor(random() * 20)::int ELSE 21 + fl
 FROM generate_series(1, 200000);
 
 UPDATE posts SET likes = CASE WHEN author_id <= 20 THEN floor(random() * 50000)::int ELSE floor(random() * random() * 500)::int END;
+
+-- ---------- comments on the 3,000 most liked posts (2 to 9 each), retweets as counts ----------
+INSERT INTO comments (post_id, author_id, text, created_at)
+SELECT p.id,
+       21 + floor(random() * 19980)::int,
+       (ARRAY['So true! 🔥','Saving this one','This is gold 👏','Haha, exactly','Can you share more?','Agree 100%','Interesting take',
+              'Bookmarked for later','Who else is here from the video? 👋','Great point about caching','Facts.','Love this'])[1 + floor(random() * 12)::int],
+       p.created_at + (random() * interval '6 hours')
+FROM (SELECT id, created_at FROM posts ORDER BY likes DESC LIMIT 3000) p
+CROSS JOIN LATERAL generate_series(1, 2 + floor(random() * 8 + p.id * 0)::int) g;
+UPDATE posts p SET comments = c.n FROM (SELECT post_id, count(*) AS n FROM comments GROUP BY post_id) c WHERE c.post_id = p.id;
+UPDATE posts SET retweets = likes / (8 + floor(random() * 20)::int);
 
 -- ---------- indexes ----------
 CREATE INDEX ix_posts_author_created ON posts (author_id, created_at DESC);

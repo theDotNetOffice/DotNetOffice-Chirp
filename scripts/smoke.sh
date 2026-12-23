@@ -42,7 +42,13 @@ for s in 0 1 2 3 5 8 9 10 11 12; do
   check 200 GET /m2/api/metrics
   check 200 POST /api/admin/warm '{}'
   check 202 POST /api/posts/1/like '{}'
+  check 200 GET /api/posts/1/comments
+  check 201 POST /api/posts/1/comments '{"authorId":21,"text":"smoke reply"}'
+  check 200 GET /api/posts/1/comments
+  check 404 POST /api/posts/99999999/comments '{"authorId":21,"text":"nope"}'
+  check 200 POST /api/posts/$((s+2))/retweet '{"userId":21}'
 done
+curl -s localhost:8080/api/posts/1/comments | grep -q "smoke reply" || { fail=1; echo "::error::new comment not visible (cache not invalidated?)"; }
 echo "== step 12 extras"
 h1=$(curl -s -D - -o /dev/null localhost:8080/api/trending | tr -d '\r'); sleep 0.3
 h2=$(curl -s -D - -o /dev/null localhost:8080/api/trending | tr -d '\r')
