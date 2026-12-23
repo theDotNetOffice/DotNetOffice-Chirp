@@ -6,9 +6,9 @@ fail=0
 check() { # check <expected-status> <method> <path> [json-body]
   local exp=$1 m=$2 p=$3 body=${4:-}
   if [ -n "$body" ]; then
-    out=$(curl -s -o /tmp/body -w '%{http_code}' -X "$m" -H 'Content-Type: application/json' -H 'X-User-Id: 21' -d "$body" "http://localhost:8080$p" -D /tmp/h)
+    out=$(curl -s -o /tmp/body -w '%{http_code}' -X "$m" -H 'Content-Type: application/json' -H "X-User-Id: $((RANDOM + 1000))" -d "$body" "http://localhost:8080$p" -D /tmp/h)
   else
-    out=$(curl -s -o /tmp/body -w '%{http_code}' -X "$m" -H 'X-User-Id: 21' "http://localhost:8080$p" -D /tmp/h)
+    out=$(curl -s -o /tmp/body -w '%{http_code}' -X "$m" -H "X-User-Id: $((RANDOM + 1000))" "http://localhost:8080$p" -D /tmp/h)
   fi
   cache=$(grep -i '^x-cache:' /tmp/h | tr -d '\r' | cut -d' ' -f2); srv=$(grep -i '^x-served-by:' /tmp/h | tr -d '\r' | cut -d' ' -f2)
   if [ "$out" = "$exp" ]; then echo "  ok   $out $m $p  [$cache $srv]"; else echo "  FAIL $out (want $exp) $m $p"; head -c 600 /tmp/body; echo; fail=1
