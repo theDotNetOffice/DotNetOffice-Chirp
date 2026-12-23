@@ -1,0 +1,70 @@
+PS C:\DotNetOffice-Chirp> .\scripts\load-test.ps1 herd
+ Container dotnetoffice-chirp-redis-1 Running 
+ Container dotnetoffice-chirp-postgres-1 Running 
+ Container dotnetoffice-chirp-api2-1 Running 
+ Container dotnetoffice-chirp-api1-1 Running 
+ Container dotnetoffice-chirp-web-1 Running 
+ Container dotnetoffice-chirp-postgres-1 Waiting 
+ Container dotnetoffice-chirp-postgres-1 Waiting 
+ Container dotnetoffice-chirp-postgres-1 Healthy 
+ Container dotnetoffice-chirp-postgres-1 Healthy 
+ Container dotnetoffice-chirp-k6-run-3cc5223010cb Creating 
+ Container dotnetoffice-chirp-k6-run-3cc5223010cb Created 
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+
+     execution: local
+        script: /scripts/herd.js
+        output: -
+
+     scenarios: (100.00%) 1 scenario, 600 max VUs, 2m0s max duration (incl. graceful stop):
+              * herd: 1 iterations for each of 600 VUs (maxDuration: 1m30s, gracefulStop: 30s)
+
+
+running (0m00.9s), 600/600 VUs, 0 complete and 0 interrupted iterations
+herd   [   0% ] 600 VUs  0m00.9s/1m30s  000/600 iters, 1 per VU
+
+running (0m01.9s), 600/600 VUs, 0 complete and 0 interrupted iterations
+herd   [   0% ] 600 VUs  0m01.9s/1m30s  000/600 iters, 1 per VU
+
+running (0m02.9s), 548/600 VUs, 52 complete and 0 interrupted iterations
+herd   [   9% ] 600 VUs  0m02.9s/1m30s  052/600 iters, 1 per VU
+
+running (0m03.9s), 273/600 VUs, 327 complete and 0 interrupted iterations
+herd   [  55% ] 600 VUs  0m03.9s/1m30s  327/600 iters, 1 per VU
+
+running (0m04.9s), 044/600 VUs, 556 complete and 0 interrupted iterations
+herd   [  93% ] 600 VUs  0m04.9s/1m30s  556/600 iters, 1 per VU
+
+running (0m05.9s), 008/600 VUs, 592 complete and 0 interrupted iterations
+herd   [  99% ] 600 VUs  0m05.9s/1m30s  592/600 iters, 1 per VU
+
+
+  █ TOTAL RESULTS 
+
+    HTTP
+    http_req_duration..............: avg=3.74s min=2.36s med=3.69s max=6.65s p(90)=4.66s p(95)=4.84s
+      { expected_response:true }...: avg=3.74s min=2.36s med=3.69s max=6.65s p(90)=4.66s p(95)=4.84s
+    http_req_failed................: 0.00%  0 out of 600
+    http_reqs......................: 600    89.367268/s
+
+    EXECUTION
+    iteration_duration.............: avg=3.79s min=2.4s  med=3.73s max=6.67s p(90)=4.71s p(95)=4.87s
+    iterations.....................: 600    89.367268/s
+    vus............................: 8      min=8        max=600
+    vus_max........................: 600    min=600      max=600
+
+    NETWORK
+    data_received..................: 4.4 MB 659 kB/s
+    data_sent......................: 54 kB  8.0 kB/s
+
+
+
+
+running (0m06.7s), 000/600 VUs, 600 complete and 0 interrupted iterations
+herd ✓ [ 100% ] 600 VUs  0m06.7s/1m30s  600/600 iters, 1 per VU

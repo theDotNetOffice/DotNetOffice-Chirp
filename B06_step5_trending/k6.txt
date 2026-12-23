@@ -1,0 +1,172 @@
+PS C:\DotNetOffice-Chirp> .\scripts\load-test.ps1 trending -Env DURATION=40s
+ Container dotnetoffice-chirp-redis-1 Running 
+ Container dotnetoffice-chirp-postgres-1 Running 
+ Container dotnetoffice-chirp-api1-1 Running 
+ Container dotnetoffice-chirp-api2-1 Running 
+ Container dotnetoffice-chirp-web-1 Running 
+ Container dotnetoffice-chirp-postgres-1 Waiting 
+ Container dotnetoffice-chirp-postgres-1 Waiting 
+ Container dotnetoffice-chirp-postgres-1 Healthy 
+ Container dotnetoffice-chirp-postgres-1 Healthy 
+ Container dotnetoffice-chirp-k6-run-754bd4115a90 Creating 
+ Container dotnetoffice-chirp-k6-run-754bd4115a90 Created 
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+
+     execution: local
+        script: /scripts/trending.js
+        output: -
+
+     scenarios: (100.00%) 1 scenario, 200 max VUs, 1m10s max duration (incl. graceful stop):
+              * default: 200 looping VUs for 40s (gracefulStop: 30s)
+
+
+running (0m00.9s), 200/200 VUs, 1594 complete and 0 interrupted iterations
+default   [   2% ] 200 VUs  00.9s/40s
+
+running (0m02.0s), 200/200 VUs, 3517 complete and 0 interrupted iterations
+default   [   5% ] 200 VUs  02.0s/40s
+
+running (0m02.9s), 200/200 VUs, 5431 complete and 0 interrupted iterations
+default   [   7% ] 200 VUs  02.9s/40s
+
+running (0m03.9s), 200/200 VUs, 7327 complete and 0 interrupted iterations
+default   [  10% ] 200 VUs  03.9s/40s
+
+running (0m04.9s), 200/200 VUs, 9200 complete and 0 interrupted iterations
+default   [  12% ] 200 VUs  04.9s/40s
+
+running (0m06.0s), 200/200 VUs, 11150 complete and 0 interrupted iterations
+default   [  15% ] 200 VUs  06.0s/40s
+
+running (0m06.9s), 200/200 VUs, 13119 complete and 0 interrupted iterations
+default   [  17% ] 200 VUs  06.9s/40s
+
+running (0m07.9s), 200/200 VUs, 15060 complete and 0 interrupted iterations
+default   [  20% ] 200 VUs  07.9s/40s
+
+running (0m08.9s), 200/200 VUs, 17011 complete and 0 interrupted iterations
+default   [  22% ] 200 VUs  08.9s/40s
+
+running (0m09.9s), 200/200 VUs, 18992 complete and 0 interrupted iterations
+default   [  25% ] 200 VUs  09.9s/40s
+
+running (0m10.9s), 200/200 VUs, 20945 complete and 0 interrupted iterations
+default   [  27% ] 200 VUs  10.9s/40s
+
+running (0m11.9s), 200/200 VUs, 22904 complete and 0 interrupted iterations
+default   [  30% ] 200 VUs  11.9s/40s
+
+running (0m12.9s), 200/200 VUs, 24857 complete and 0 interrupted iterations
+default   [  32% ] 200 VUs  12.9s/40s
+
+running (0m13.9s), 200/200 VUs, 26810 complete and 0 interrupted iterations
+default   [  35% ] 200 VUs  13.9s/40s
+
+running (0m14.9s), 200/200 VUs, 28761 complete and 0 interrupted iterations
+default   [  37% ] 200 VUs  14.9s/40s
+
+running (0m16.0s), 200/200 VUs, 30730 complete and 0 interrupted iterations
+default   [  40% ] 200 VUs  16.0s/40s
+
+running (0m16.9s), 200/200 VUs, 32671 complete and 0 interrupted iterations
+default   [  42% ] 200 VUs  16.9s/40s
+
+running (0m17.9s), 200/200 VUs, 34628 complete and 0 interrupted iterations
+default   [  45% ] 200 VUs  17.9s/40s
+
+running (0m18.9s), 200/200 VUs, 36573 complete and 0 interrupted iterations
+default   [  47% ] 200 VUs  18.9s/40s
+
+running (0m19.9s), 200/200 VUs, 38509 complete and 0 interrupted iterations
+default   [  50% ] 200 VUs  19.9s/40s
+
+running (0m20.9s), 200/200 VUs, 40469 complete and 0 interrupted iterations
+default   [  52% ] 200 VUs  20.9s/40s
+
+running (0m21.9s), 200/200 VUs, 42434 complete and 0 interrupted iterations
+default   [  55% ] 200 VUs  21.9s/40s
+
+running (0m22.9s), 200/200 VUs, 44360 complete and 0 interrupted iterations
+default   [  57% ] 200 VUs  22.9s/40s
+
+running (0m23.9s), 200/200 VUs, 46315 complete and 0 interrupted iterations
+default   [  60% ] 200 VUs  23.9s/40s
+
+running (0m24.9s), 200/200 VUs, 48285 complete and 0 interrupted iterations
+default   [  62% ] 200 VUs  24.9s/40s
+
+running (0m25.9s), 200/200 VUs, 50253 complete and 0 interrupted iterations
+default   [  65% ] 200 VUs  25.9s/40s
+
+running (0m26.9s), 200/200 VUs, 52193 complete and 0 interrupted iterations
+default   [  67% ] 200 VUs  26.9s/40s
+
+running (0m27.9s), 200/200 VUs, 54153 complete and 0 interrupted iterations
+default   [  70% ] 200 VUs  27.9s/40s
+
+running (0m28.9s), 200/200 VUs, 56111 complete and 0 interrupted iterations
+default   [  72% ] 200 VUs  28.9s/40s
+
+running (0m29.9s), 200/200 VUs, 58049 complete and 0 interrupted iterations
+default   [  75% ] 200 VUs  29.9s/40s
+
+running (0m30.9s), 200/200 VUs, 60012 complete and 0 interrupted iterations
+default   [  77% ] 200 VUs  30.9s/40s
+
+running (0m32.0s), 200/200 VUs, 61958 complete and 0 interrupted iterations
+default   [  80% ] 200 VUs  32.0s/40s
+
+running (0m32.9s), 200/200 VUs, 63932 complete and 0 interrupted iterations
+default   [  82% ] 200 VUs  32.9s/40s
+
+running (0m33.9s), 200/200 VUs, 65891 complete and 0 interrupted iterations
+default   [  85% ] 200 VUs  33.9s/40s
+
+running (0m34.9s), 200/200 VUs, 67833 complete and 0 interrupted iterations
+default   [  87% ] 200 VUs  34.9s/40s
+
+running (0m35.9s), 200/200 VUs, 69803 complete and 0 interrupted iterations
+default   [  90% ] 200 VUs  35.9s/40s
+
+running (0m36.9s), 200/200 VUs, 71748 complete and 0 interrupted iterations
+default   [  92% ] 200 VUs  36.9s/40s
+
+running (0m37.9s), 200/200 VUs, 73720 complete and 0 interrupted iterations
+default   [  95% ] 200 VUs  37.9s/40s
+
+running (0m39.0s), 200/200 VUs, 75689 complete and 0 interrupted iterations
+default   [  97% ] 200 VUs  39.0s/40s
+
+running (0m39.9s), 200/200 VUs, 77603 complete and 0 interrupted iterations
+default   [ 100% ] 200 VUs  39.9s/40s
+
+
+  █ TOTAL RESULTS 
+
+    HTTP
+    http_req_duration..............: avg=2.11ms   min=452.7µs  med=1.47ms   max=55.38ms  p(90)=3.89ms  p(95)=5.47ms  
+      { expected_response:true }...: avg=2.11ms   min=452.7µs  med=1.47ms   max=55.38ms  p(90)=3.89ms  p(95)=5.47ms  
+    http_req_failed................: 0.00%  0 out of 77942
+    http_reqs......................: 77942  1943.524055/s
+
+    EXECUTION
+    iteration_duration.............: avg=102.72ms min=100.55ms med=101.95ms max=198.23ms p(90)=104.7ms p(95)=106.45ms
+    iterations.....................: 77942  1943.524055/s
+    vus............................: 200    min=200        max=200
+    vus_max........................: 200    min=200        max=200
+
+    NETWORK
+    data_received..................: 187 MB 4.7 MB/s
+    data_sent......................: 6.9 MB 172 kB/s
+
+
+
+
+running (0m40.1s), 000/200 VUs, 77942 complete and 0 interrupted iterations
+default ✓ [ 100% ] 200 VUs  40s

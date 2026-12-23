@@ -1,0 +1,89 @@
+10:11:33 $ docker compose up -d --build
+10:12:28 waiting for the seed
+10:13:15 $ docker compose up -d --force-recreate api1 api2
+10:13:16 $ docker compose exec -T redis redis-cli FLUSHALL
+10:13:21 STEP 0 {'step': 0, 'name': 'No cache', 'instance': 'api2', 'cache': 'none'}
+10:13:40 ui clip B00_tour_app
+10:13:42 $ docker compose --profile tools run --rm k6 run  /scripts/feed.js
+10:14:54 done B01_step0_load frames 73
+10:14:54 $ docker compose up -d --force-recreate api1 api2
+10:14:56 $ docker compose exec -T redis redis-cli FLUSHALL
+10:15:01 STEP 1 {'step': 1, 'name': 'Memory cache (cache-aside)', 'instance': 'api1', 'cache': 'memory'}
+10:15:04 $ docker compose --profile tools run --rm k6 run  /scripts/feed.js
+10:16:15 done B02_step1_load frames 72
+10:16:30 ui clip B02_step1_stale
+10:16:30 $ docker compose up -d --force-recreate api1 api2
+10:16:32 $ docker compose exec -T redis redis-cli FLUSHALL
+10:16:37 STEP 2 {'step': 2, 'name': 'Redis distributed cache', 'instance': 'api1', 'cache': 'redis'}
+10:16:53 ui clip B03_step2_stale
+10:16:55 $ docker compose --profile tools run --rm k6 run -e DURATION=40s /scripts/trending.js
+10:17:41 done B03_step2_trending frames 47
+10:17:41 $ docker compose up -d --force-recreate api1 api2
+10:17:43 $ docker compose exec -T redis redis-cli FLUSHALL
+10:17:48 STEP 3 {'step': 3, 'name': 'HybridCache (L1 memory + L2 Redis)', 'instance': 'api1', 'cache': 'hybrid'}
+10:17:51 $ docker compose --profile tools run --rm k6 run -e DURATION=40s /scripts/trending.js
+10:18:37 done B04_step3_trending frames 47
+10:18:37 $ docker compose up -d --force-recreate api1 api2
+10:18:38 $ docker compose exec -T redis redis-cli FLUSHALL
+10:18:43 STEP 4 {'step': 4, 'name': 'Eviction + cache warming', 'instance': 'api1', 'cache': 'hybrid'}
+10:18:57 ui clip B05_step4_warm
+10:18:57 $ curl -s -X POST localhost:8080/api/admin/warm
+10:18:59 $ docker compose --profile tools run --rm k6 run -e DURATION=130s /scripts/avalanche.js
+10:21:15 done B05_step4_avalanche frames 137
+10:21:15 $ docker compose up -d --force-recreate api1 api2
+10:21:16 $ docker compose exec -T redis redis-cli FLUSHALL
+10:21:22 STEP 5 {'step': 5, 'name': 'Hot key, breakdown and stampede', 'instance': 'api2', 'cache': 'hybrid'}
+10:21:25 $ docker compose --profile tools run --rm k6 run -e DURATION=40s /scripts/trending.js
+10:22:11 done B06_step5_trending frames 47
+10:22:13 $ docker compose --profile tools run --rm k6 run  /scripts/herd.js
+10:22:25 done B07_step6_before frames 13
+10:22:25 $ docker compose up -d --force-recreate api1 api2
+10:22:27 $ docker compose exec -T redis redis-cli FLUSHALL
+10:22:32 STEP 6 {'step': 6, 'name': 'Thundering herd: rate limit + backoff', 'instance': 'api1', 'cache': 'hybrid'}
+10:22:35 $ docker compose --profile tools run --rm k6 run -e RETRY=jitter /scripts/herd.js
+10:22:48 done B07_step6_after frames 14
+10:22:48 $ docker compose up -d --force-recreate api1 api2
+10:22:49 $ docker compose exec -T redis redis-cli FLUSHALL
+10:22:54 STEP 7 {'step': 7, 'name': 'Avalanche: TTL jitter', 'instance': 'api2', 'cache': 'hybrid'}
+10:22:54 $ curl -s -X POST localhost:8080/api/admin/warm
+10:22:57 $ docker compose --profile tools run --rm k6 run -e DURATION=130s /scripts/avalanche.js
+10:25:13 done B08_step7_avalanche frames 137
+10:25:27 ui clip B09_step8_manual
+10:25:30 $ docker compose --profile tools run --rm k6 run -e DURATION=35s /scripts/penetration.js
+10:26:11 done B09_step8_before frames 42
+10:26:11 $ docker compose up -d --force-recreate api1 api2
+10:26:12 $ docker compose exec -T redis redis-cli FLUSHALL
+10:26:18 STEP 8 {'step': 8, 'name': 'Penetration: null caching + Bloom filter', 'instance': 'api2', 'cache': 'hybrid'}
+10:26:20 $ docker compose --profile tools run --rm k6 run -e FAKE=repeat -e DURATION=30s /scripts/penetration.js
+10:26:56 done B09_step8_after_repeat frames 37
+10:26:59 $ docker compose --profile tools run --rm k6 run -e DURATION=30s /scripts/penetration.js
+10:27:35 done B09_step8_after_random frames 37
+10:27:49 ui clip B09_step8_manual_after
+10:28:10 ui clip B10_step9_before
+10:28:12 $ docker compose --profile tools run --rm k6 run -e DURATION=40s /scripts/home.js
+10:29:00 done B10_step9_before_load frames 48
+10:29:00 $ docker compose up -d --force-recreate api1 api2
+10:29:01 $ docker compose exec -T redis redis-cli FLUSHALL
+10:29:06 STEP 9 {'step': 9, 'name': 'Fan-in + fan-out', 'instance': 'api1', 'cache': 'hybrid'}
+10:29:27 ui clip B10_step9_after
+10:29:29 $ docker compose --profile tools run --rm k6 run -e DURATION=40s /scripts/home.js
+10:30:15 done B10_step9_after_load frames 47
+10:30:15 $ docker compose up -d --force-recreate api1 api2
+10:30:17 $ docker compose exec -T redis redis-cli FLUSHALL
+10:30:22 STEP 10 {'step': 10, 'name': 'Fan-out on write vs read (timeline)', 'instance': 'api1', 'cache': 'hybrid'}
+10:30:25 $ docker compose --profile tools run --rm k6 run -e DURATION=40s /scripts/timeline.js
+10:31:11 done B11_step10_load frames 47
+10:31:11 $ docker compose exec -T redis redis-cli --scan --pattern 'tl:*' | head -5
+10:31:11 $ docker compose exec -T redis redis-cli LRANGE tl:9978 0 9
+10:31:14 $ docker compose --profile tools run --rm k6 run -e DURATION=60s /scripts/mixed.js
+10:31:34 $ docker compose stop redis
+10:31:54 $ docker compose start redis
+10:32:20 done B12_step11_before frames 67
+10:32:20 $ docker compose up -d --force-recreate api1 api2
+10:32:21 $ docker compose exec -T redis redis-cli FLUSHALL
+10:32:26 STEP 11 {'step': 11, 'name': 'Production: Redis down + monitoring', 'instance': 'api1', 'cache': 'hybrid'}
+10:32:29 $ docker compose --profile tools run --rm k6 run -e DURATION=60s /scripts/mixed.js
+10:32:49 $ docker compose stop redis
+10:33:09 $ docker compose start redis
+10:33:35 done B12_step11_after frames 67
+10:33:35 ALL DONE

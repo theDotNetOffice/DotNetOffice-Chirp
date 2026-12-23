@@ -1,0 +1,73 @@
+PS C:\DotNetOffice-Chirp> .\scripts\load-test.ps1 herd -Env RETRY=jitter
+ Container dotnetoffice-chirp-redis-1 Running 
+ Container dotnetoffice-chirp-postgres-1 Running 
+ Container dotnetoffice-chirp-api2-1 Running 
+ Container dotnetoffice-chirp-api1-1 Running 
+ Container dotnetoffice-chirp-web-1 Running 
+ Container dotnetoffice-chirp-postgres-1 Waiting 
+ Container dotnetoffice-chirp-postgres-1 Waiting 
+ Container dotnetoffice-chirp-postgres-1 Healthy 
+ Container dotnetoffice-chirp-postgres-1 Healthy 
+ Container dotnetoffice-chirp-k6-run-02a3bba2bd59 Creating 
+ Container dotnetoffice-chirp-k6-run-02a3bba2bd59 Created 
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+
+     execution: local
+        script: /scripts/herd.js
+        output: -
+
+     scenarios: (100.00%) 1 scenario, 600 max VUs, 2m0s max duration (incl. graceful stop):
+              * herd: 1 iterations for each of 600 VUs (maxDuration: 1m30s, gracefulStop: 30s)
+
+
+running (0m00.9s), 599/600 VUs, 1 complete and 0 interrupted iterations
+herd   [   0% ] 600 VUs  0m00.9s/1m30s  001/600 iters, 1 per VU
+
+running (0m01.9s), 478/600 VUs, 122 complete and 0 interrupted iterations
+herd   [  20% ] 600 VUs  0m01.9s/1m30s  122/600 iters, 1 per VU
+
+running (0m02.9s), 374/600 VUs, 226 complete and 0 interrupted iterations
+herd   [  38% ] 600 VUs  0m02.9s/1m30s  226/600 iters, 1 per VU
+
+running (0m03.9s), 248/600 VUs, 352 complete and 0 interrupted iterations
+herd   [  59% ] 600 VUs  0m03.9s/1m30s  352/600 iters, 1 per VU
+
+running (0m04.9s), 073/600 VUs, 527 complete and 0 interrupted iterations
+herd   [  88% ] 600 VUs  0m04.9s/1m30s  527/600 iters, 1 per VU
+
+running (0m05.9s), 047/600 VUs, 553 complete and 0 interrupted iterations
+herd   [  92% ] 600 VUs  0m05.9s/1m30s  553/600 iters, 1 per VU
+
+running (0m06.9s), 020/600 VUs, 580 complete and 0 interrupted iterations
+herd   [  97% ] 600 VUs  0m06.9s/1m30s  580/600 iters, 1 per VU
+
+
+  █ TOTAL RESULTS 
+
+    HTTP
+    http_req_duration..............: avg=310.2ms  min=535.71µs med=114.69ms max=3.37s p(90)=904.22ms p(95)=1.07s
+      { expected_response:true }...: avg=819.89ms min=70.28ms  med=746.53ms max=3.37s p(90)=1.17s    p(95)=1.44s
+    http_req_failed................: 66.94% 1215 out of 1815
+    http_reqs......................: 1815   235.521894/s
+
+    EXECUTION
+    iteration_duration.............: avg=3.28s    min=829.81ms med=3.16s    max=7.67s p(90)=5.13s    p(95)=6.22s
+    iterations.....................: 600    77.858477/s
+    vus............................: 20     min=20           max=599
+    vus_max........................: 600    min=600          max=600
+
+    NETWORK
+    data_received..................: 4.7 MB 608 kB/s
+    data_sent......................: 163 kB 21 kB/s
+
+
+
+
+running (0m07.7s), 000/600 VUs, 600 complete and 0 interrupted iterations
+herd ✓ [ 100% ] 600 VUs  0m07.7s/1m30s  600/600 iters, 1 per VU
