@@ -56,6 +56,7 @@ builder.Services.AddSingleton<TrendingService>();
 builder.Services.AddSingleton<PostService>();
 builder.Services.AddSingleton<HomeService>();
 builder.Services.AddSingleton<LikeService>();
+builder.Services.AddSingleton<SocialService>();
 builder.Services.AddHostedService<LikeFlusher>();
 builder.Services.AddSingleton<CacheWarmer>();
 builder.Services.AddHostedService<StartupJobs>();
@@ -133,6 +134,17 @@ api.MapPost("/posts/{id:long}/like", async (long id, LikeService likes, Cancella
     await likes.LikeAsync(id, ct);
     return Results.Accepted();
 });
+
+api.MapGet("/posts/{id:long}/comments", (long id, SocialService social, CancellationToken ct) => social.GetCommentsAsync(id, ct));
+
+api.MapPost("/posts/{id:long}/comments", async (long id, NewComment body, SocialService social, CancellationToken ct) =>
+{
+    if (string.IsNullOrWhiteSpace(body.Text) || body.Text.Length > 280) return Results.BadRequest("1 to 280 characters");
+    return await social.AddCommentAsync(id, body, ct) is { } cid ? Results.Created($"/api/posts/{id}/comments/{cid}", new { id = cid }) : Results.NotFound();
+});
+
+api.MapPost("/posts/{id:long}/retweet", async (long id, RetweetBody body, SocialService social, CancellationToken ct) =>
+    await social.RetweetAsync(id, body.UserId, ct) is { } n ? Results.Ok(new { retweets = n }) : Results.Ok(new { retweets = (int?)null, note = "already retweeted" }));
 
 api.MapPost("/posts", async (NewPost body, PostService posts, CancellationToken ct) =>
 {
