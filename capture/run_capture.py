@@ -132,6 +132,29 @@ def tour(page):
     shot(page, "B00_tour_app", "dashboard")
 
 
+def social(page):
+    """The app as a user sees it: post, like, retweet, reply."""
+    page.goto(BASE + "/"); page.wait_for_timeout(3500)
+    page.mouse.move(700, 300)
+    box = page.locator("textarea").first
+    box.click(); page.wait_for_timeout(400)
+    box.type("Learning caching with The DotNet Office 🚀 #systemdesign", delay=55); page.wait_for_timeout(600)
+    page.get_by_role("button", name="Chirp").click(); page.wait_for_timeout(2500)
+    shot(page, "B00_social", "posted")
+    posts = page.locator("article.post")
+    target = posts.nth(1)
+    target.locator("button.like").hover(); page.wait_for_timeout(500)
+    target.locator("button.like").click(); page.wait_for_timeout(1200)
+    target.locator("button.rt").hover(); page.wait_for_timeout(500)
+    target.locator("button.rt").click(); page.wait_for_timeout(1200)
+    target.locator("button.act").first.click(); page.wait_for_timeout(2500)
+    inp = target.locator(".comments input")
+    inp.click(); inp.type("Great example of cache-aside!", delay=55); page.wait_for_timeout(500)
+    target.get_by_role("button", name="Reply").click(); page.wait_for_timeout(3000)
+    shot(page, "B00_social", "replied")
+    page.mouse.wheel(0, 500); page.wait_for_timeout(2000)
+
+
 def stale_demo(page, folder):
     page.goto(BASE + "/profile/21"); page.wait_for_timeout(2500)
     page.get_by_text("Read profile 10 times").click(); page.wait_for_timeout(2500)
@@ -213,7 +236,7 @@ def main():
 
         def want(x): return not only or x in only
 
-        if only and only <= {"12", "11r"}:
+        if only and only <= {"12", "11r", "social"}:
             if "11r" in only:   # re-record the Redis outage (step 10 vs step 11)
                 set_step(10)
                 def outage():
@@ -222,6 +245,9 @@ def main():
                 load_clip(b, "mixed", "B12_step11_before", env=("DURATION=60s",), during=outage)
                 set_step(11)
                 load_clip(b, "mixed", "B12_step11_after", env=("DURATION=60s",), during=outage)
+            if "social" in only:
+                set_step(3)
+                ui_clip(b, "B00_social", social)
             if "12" in only: run12(b)
             b.close(); log("ALL DONE"); return
 
