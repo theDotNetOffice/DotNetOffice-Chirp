@@ -11,7 +11,8 @@ check() { # check <expected-status> <method> <path> [json-body]
     out=$(curl -s -o /tmp/body -w '%{http_code}' -X "$m" -H 'X-User-Id: 21' "http://localhost:8080$p" -D /tmp/h)
   fi
   cache=$(grep -i '^x-cache:' /tmp/h | tr -d '\r' | cut -d' ' -f2); srv=$(grep -i '^x-served-by:' /tmp/h | tr -d '\r' | cut -d' ' -f2)
-  if [ "$out" = "$exp" ]; then echo "  ok   $out $m $p  [$cache $srv]"; else echo "  FAIL $out (want $exp) $m $p"; head -c 600 /tmp/body; echo; fail=1; fi
+  if [ "$out" = "$exp" ]; then echo "  ok   $out $m $p  [$cache $srv]"; else echo "  FAIL $out (want $exp) $m $p"; head -c 600 /tmp/body; echo; fail=1
+    echo "::error::step $(grep CHIRP_STEP .env) $m $p -> $out: $(head -c 300 /tmp/body | tr '\n' ' ')"; fi
 }
 step() {
   sed -i "s/^CHIRP_STEP=.*/CHIRP_STEP=$1/" .env
@@ -48,6 +49,11 @@ check 200 GET /api/trending
 check 200 GET /api/users/22
 docker compose start redis >/dev/null 2>&1
 echo "== k6 quick run"
-docker compose --profile tools run --rm k6 run -e VUS=20 -e HOLD=5s /scripts/feed.js 2>&1 | grep -E "http_req_(duration|failed)|checks|iterations" || fail=1
-if [ $fail -ne 0 ]; then docker compose logs --tail=80 api1; fi
+docker compose --profile tools run --rm k6 run -e VUS=20 -e HOLD=5s /scripts/feed.js > /tmp/k6.txt 2>&1; k=$?
+grep -E "http_req_(duration|failed)|iterations" /tmp/k6.txt
+if [ $k -ne 0 ]; then fail=1; echo "::error::k6 exit $k: $(tail -c 300 /tmp/k6.txt | tr '\n' ' ')"; fi
+if [ $fail -ne 0 ]; then
+  docker compose logs --tail=80 api1
+  docker compose logs api1 api2 2>&1 | grep -iE "exception|error|fail" | head -8 | while read -r l; do echo "::error::LOG ${l:0:300}"; done
+fi
 exit $fail
