@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# CI smoke test: start the whole stack and call every endpoint on several steps.
+set -u
+cd "$(dirname "$0")/.."
+fail=0
+check() { # check <expected-status> <method> <path> [json-body]
+  local exp=$1 m=$2 p=$3 body=${4:-}
+  if [ -n "$body" ]; then
+    out=$(curl -s -o /tmp/body -w '%{http_code}' -X "$m" -H 'Content-Type: application/json' -H 'X-User-Id: 21' -d "$body" "http://localhost:8080$p" -D /tmp/h)
+  else
+    out=$(curl -s -o /tmp/body -w '%{http_code}' -X "$m" -H 'X-User-Id: 21' "http://localhost:8080$p" -D /tmp/h)
+  fi
+  cache=$(grep -i '^x-cache:' /tmp/h | tr -d '\r' | cut -d' ' -f2); srv=$(grep -i '^x-served-by:' /tmp/h | tr -d '\r' | cut -d' ' -f2)
+  if [ "$out" = "$exp" ]; then echo "  ok   $out $m $p  [$cache $srv]"; else echo "  FAIL $out (want $exp) $m $p"; head -c 600 /tmp/body; echo; fail=1; fi
+}
+step() {
+  sed -i "s/^CHIRP_STEP=.*/CHIRP_STEP=$1/" .env
+  docker compose up -d --force-recreate api1 api2 >/dev/null 2>&1
+  for i in $(seq 1 60); do curl -sf localhost:8080/api/step | grep -q "\"step\":$1" && break; sleep 2; done
+  sleep 3
+  echo "== STEP $1: $(curl -s localhost:8080/api/step)"
+}
+docker compose up -d --build
+echo "waiting for the seed..."
+for i in $(seq 1 120); do curl -sf localhost:8080/api/trending >/dev/null && break; sleep 3; done
+for s in 0 1 2 3 5 8 9 10 11; do
+  step $s
+  check 200 GET /api/feed/21
+  check 200 GET /api/feed/21
+  check 200 GET /api/trending
+  check 200 GET /api/home/21
+  check 200 GET /api/users/21
+  check 200 GET /api/users/random
+  check 200 GET /api/posts/1
+  check 404 GET /api/posts/99999999
+  check 404 GET /api/posts/99999999
+  check 200 GET /api/posts/hot-ids
+  check 204 PUT /api/users/21/bio '{"bio":"smoke test bio"}'
+  check 201 POST /api/posts '{"authorId":21,"text":"smoke test chirp"}'
+  check 200 GET /m1/api/metrics
+  check 200 GET /m2/api/metrics
+  check 200 POST /api/admin/warm '{}'
+done
+echo "== redis down on step 11"
+docker compose stop redis >/dev/null 2>&1; sleep 3
+check 200 GET /api/feed/22
+check 200 GET /api/trending
+check 200 GET /api/users/22
+docker compose start redis >/dev/null 2>&1
+echo "== k6 quick run"
+docker compose --profile tools run --rm k6 run -e VUS=20 -e HOLD=5s /scripts/feed.js 2>&1 | grep -E "http_req_(duration|failed)|checks|iterations" || fail=1
+if [ $fail -ne 0 ]; then docker compose logs --tail=80 api1; fi
+exit $fail

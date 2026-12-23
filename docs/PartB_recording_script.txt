@@ -1,0 +1,325 @@
+BUILD IT: DotNetOffice Chirp — CACHING IN A REAL APP (PART B)
+Format: 1920x1080 (16:9) | YouTube full video | Credit: The DotNet Office
+Length: about 60–75 minutes | Code: https://github.com/theDotNetOffice/DotNetOffice-Chirp
+Stack: ASP.NET Core 9 · Angular 19 · PostgreSQL · Redis · k6 load tests — all in Docker
+
+==================================================
+HOW THIS WORKS (for you, not recorded)
+==================================================
+Two kinds of lines:
+  VO:      narration. Record it exactly like the shorts (KikiVoice or your own voice).
+  RECORD:  what YOU screen-record on your PC (OBS or the Xbox Game Bar, 1920x1080, full screen).
+           Name each clip like the block it belongs to: B00_setup.mp4, B01_step0_problem.mp4, ...
+           Don't talk while recording; the narration is added on top. Just do the actions slowly.
+  SCREEN:  what I add in the edit (animation clips from the shorts, zoom-ins, arrows, number cards).
+
+I edit everything together: your screen clips + narration + the matching animation from each short
+("before we implement it, what does it mean?"), plus the Like/Share/Subscribe banner, the
+"Switch to 1.5x" popup and the © tag, exactly like Part A.
+
+The dashboard numbers will be different on every PC, so the narration never quotes exact numbers.
+It says "watch this number". I add the real numbers from YOUR recording as on-screen cards.
+
+Before recording:
+  1. Install Docker Desktop (turn on WSL 2) and VS Code.
+  2. git clone https://github.com/theDotNetOffice/DotNetOffice-Chirp.git   (branch: initial-project until merged)
+  3. In the folder, run once:  .\scripts\run-step.ps1 0   (first time: about 5 minutes to build + seed the data)
+  4. Close other heavy apps, so the load tests behave the same in every step.
+  5. In the browser, zoom to 110% so text reads well on YouTube.
+
+Narration audio: record it as 6 files (like Part A), split where it says "FILE n".
+
+==================================================
+FILE 1 — INTRO + SETUP + STEP 0 (lines 1-9)
+==================================================
+
+1
+VO: Hello everyone, welcome back to The DotNet Office. In the last video, we covered all twenty-three caching topics. Today, we use every one of them in a real application. Meet DotNetOffice Chirp, a Twitter-style app built with ASP.NET Core, Angular, PostgreSQL and Redis. We start with no cache at all, we push real traffic at it, we watch it break, and then we fix it, one cache at a time. Every step, I first explain what the technique means, then we implement it, and then we measure it. The full code is on GitHub, link in the description. Let's start.
+SCREEN: Chirp logo intro, stack badges (ASP.NET Core · Angular · PostgreSQL · Redis · Docker), the 12-step roadmap.
+RECORD: (none — title graphics)
+
+2
+VO: Here's the setup. Everything runs in Docker, so you only need Docker Desktop and VS Code. Clone the repository, and run one script with the step number. Step zero means no cache.
+RECORD: B00_setup — Windows Terminal in the repo folder. Type slowly:  .\scripts\run-step.ps1 0   Let it finish (browser tabs open by themselves).
+
+3
+VO: The app has two API servers behind a load balancer, a PostgreSQL database with twenty thousand users and two hundred thousand posts, and Redis, which we'll switch on later. The database waits twenty-five milliseconds on every query, like a real database on another machine, and each server has only twenty database connections.
+SCREEN: Architecture diagram: Angular (nginx) → api1 / api2 → PostgreSQL + Redis. Cards: "20k users · 200k posts · 1.7M follows", "25 ms per query", "20 connections per server".
+RECORD: B00_tour_code — VS Code: open docker-compose.yml (scroll slowly), then .env (show DB_LATENCY_MS and DB_POOL_SIZE).
+
+4
+VO: This is Chirp. A home feed, a composer, trending on the right, and on the left, the last requests, with three things the server tells us: was it a cache hit or a miss, which server answered, and how long it took. And this is the cache dashboard: requests per second, database queries per second, hit ratio, latency, errors and Redis memory, updated every second.
+RECORD: B00_tour_app — Browser: the home page; click "Refresh feed" twice; hover the request list on the left. Then open the Cache Dashboard tab and wait 5 seconds.
+
+5
+VO: Step zero. No cache. Every request goes to the database. Here's the cache strategy for this step: it just calls the database. Nothing else.
+RECORD: B01_step0_code — VS Code: open src/Chirp.Api/Caching/NoCacheStrategy.cs, then Services/FeedService.cs (scroll to LoadFromDbAsync and the foreach "N+1" loop), then Services/Sql.cs (the FeedPosts query).
+
+6
+VO: The feed query joins follows and posts, then looks up the author of every post, one query per author. Remember that. It's the N plus one problem, and we'll fix it later with fan-in.
+SCREEN: Zoom on the foreach loop: "1 feed = 1 + up to 20 queries".
+
+7
+VO: Now, the load test. A hundred and fifty users refreshing their home feed for one minute. Watch the database queries per second, and the latency.
+RECORD: B01_step0_load — Split screen if you can (dashboard left, terminal right), otherwise dashboard full screen with the terminal small. Run:  .\scripts\load-test.ps1 feed   Keep recording until the k6 summary prints. Scroll the summary to show http_req_duration (p90/p95) and http_req_failed.
+
+8
+VO: Look at that. The database is doing all the work. Latency climbs, requests wait for a free connection, and some of them fail. Your users see a spinner, then an error. This is exactly why we cache.
+SCREEN: Number cards from YOUR run: DB queries/s, p99, errors/s. Red "BROKEN" stamp.
+
+9
+VO: Remember part one: a cache is a fast copy of slow data. Let's add our first one.
+SCREEN: 3-second clip from Part 1 (cache = fast copy).
+
+==================================================
+FILE 2 — STEPS 1-3 (lines 10-20)
+==================================================
+
+10
+VO: Step one. Memory cache, using cache-aside. Before we write it, what does it mean? The app checks the cache first. On a hit, it returns right away. On a miss, it reads the database, stores the result with a time to live, and returns it.
+SCREEN: Clip from Part 4 (cache-aside read flow).
+
+11
+VO: Here it is in ASP.NET Core, with IMemoryCache. Check, miss, load, store with a T-T-L, return. Fifteen lines. The feed is cached for thirty seconds.
+RECORD: B02_step1_code — VS Code: Caching/MemoryCacheStrategy.cs (slowly, top to bottom). Then Program.cs: the "ICacheStrategy" switch (case 1 => MemoryCacheStrategy).
+
+12
+VO: Switch to step one, and run the same load test.
+RECORD: B02_step1_load — Terminal: .\scripts\run-step.ps1 1   then  .\scripts\load-test.ps1 feed   with the dashboard visible. Show the k6 summary at the end.
+
+13
+VO: Huge difference. The hit ratio climbs, database queries drop, and latency falls to a few milliseconds. But there's a catch. We have two servers, and each one has its own memory.
+SCREEN: Before/after cards (step 0 vs step 1): DB queries/s, p99, errors.
+
+14
+VO: Let's prove it. I'll change my bio. The app updates the database, then deletes the cache key. But it can only delete it on the server that handled my request. Now I read my profile ten times.
+RECORD: B02_step1_stale — Browser: Profile page. Click "Read profile 10 times" once (to fill both caches). Type a new bio ("Learning caching with The DotNet Office"), Save, then click "Read profile 10 times" again. Pause 3 seconds on the table (some rows show the OLD bio in red, on the other server).
+
+15
+VO: Some reads show the new bio, and some show the old one, depending on which server answered. That's stale data, from part eight. The fix is one cache that every server shares.
+SCREEN: Zoom on the red rows + server column. Clip from Part 3 (in-memory vs Redis, 10 servers).
+
+16
+VO: Step two. Redis, a distributed cache. Every server reads and writes the same cache, over the network. The code is almost the same: get from Redis, on a miss load the database, and set it with a T-T-L.
+RECORD: B03_step2_code — VS Code: Caching/RedisCacheStrategy.cs. Then run:  .\scripts\run-step.ps1 2
+
+17
+VO: Same bio test. Now every read shows the new bio, from both servers. One cache, one truth.
+RECORD: B03_step2_stale — Browser: Profile page → change bio → Save → "Read profile 10 times". All rows show the new bio.
+
+18
+VO: But Redis is a network hop away, and there's a new problem. Watch the trending box. Trending is expensive, everybody asks for it, and its key lives for five seconds. Let's hit it with two hundred users.
+RECORD: B03_step2_trending — Dashboard visible. Run:  .\scripts\load-test.ps1 trending   Point the camera at the "Trending rebuilds" tile and chart.
+
+19
+VO: Every time the key expires, many requests miss at the same moment, and they all rebuild it. That's a cache stampede, part fifteen. Step three fixes a big part of it: HybridCache.
+SCREEN: Clip from Part 15 (many requests rebuild one entry). Card: "trending rebuilds per expiry".
+
+20
+VO: HybridCache gives each server a small memory cache, L-one, in front of Redis, L-two. And when many requests ask for the same missing key, only one of them runs the database call. The others wait and share the answer.
+RECORD: B04_step3_code — VS Code: Caching/HybridCacheStrategy.cs (show LocalCacheExpiration and the GetOrCreateAsync call). Then:  .\scripts\run-step.ps1 3   then  .\scripts\load-test.ps1 trending
+SCREEN: Clip from Part 22 (L1 + L2 diagram). Card: rebuilds per expiry, step 2 vs step 3.
+
+==================================================
+FILE 3 — STEPS 4-6 (lines 21-31)
+==================================================
+
+21
+VO: Now, rebuilds happen at most once per server, instead of once per request. Two servers, two rebuilds. Hold that thought, we'll get it down to one.
+SCREEN: Card "≈ 1 rebuild per server per expiry".
+
+22
+VO: Step four. Eviction and cache warming. First, eviction: Redis here has only sixty-four megabytes. When it's full, it removes the least recently used keys. That's L-R-U from part ten, and it's one line in the Docker setup.
+RECORD: B05_step4_code — VS Code: docker-compose.yml, the redis "command" line (maxmemory 64mb, allkeys-lru). Then Services/StartupJobs.cs (CacheWarmer).
+
+23
+VO: Second, warming. When a server starts, its cache is empty, and the first users pay for every miss. So before traffic arrives, we preload the hot data: trending, the top two hundred profiles, and the two thousand most liked posts.
+RECORD: B05_step4_warm — Terminal:  .\scripts\run-step.ps1 4   then on the Dashboard click "Warm cache" and show the hit ratio when you open the app (first feed refresh already fast).
+SCREEN: Clip from Part 12 (cold cache vs warm).
+
+24
+VO: But look at how we warmed them. Two thousand keys, all at the same moment, all with the same sixty-second T-T-L. Remember part twelve's question? Let's see what happens a minute later.
+RECORD: B05_step4_avalanche — Dashboard visible. Run:  .\scripts\load-test.ps1 avalanche   (runs 150 s). Keep recording the "Database queries / s" chart. Around the 60 s mark there's a spike.
+
+25
+VO: There it is. They all expire together, and the database gets a wall of misses at once. That's a cache avalanche. We'll fix it in step seven. First, the hot key.
+SCREEN: Arrow on the spike. Clip from Part 17 (keys expire together).
+
+26
+VO: Step five. Hot key, breakdown and stampede. Trending is our hot key: one key, every user. When it expires, that's a cache breakdown. Two fixes from part fourteen: refresh it before it expires, and let only one server in the whole cluster rebuild it, using a lock in Redis.
+SCREEN: Clips from Parts 13 and 14.
+
+27
+VO: Here's the lock: set if not exists, with a five-second expiry. And here's the refresher: every four seconds, whoever wins the lock rebuilds trending and stores it with a long T-T-L. The key never goes empty, so there's nothing to stampede on.
+RECORD: B06_step5_code — VS Code: Caching/RedisLock.cs, then Services/TrendingService.cs (scroll to TrendingRefresher). Then:  .\scripts\run-step.ps1 5   then  .\scripts\load-test.ps1 trending
+
+28
+VO: The trending rebuilds are now steady: one every four seconds for the whole cluster, no matter how many users. And every request is a hit.
+SCREEN: Card: rebuilds step 2 vs 3 vs 5. Rebuild chart flat line.
+
+29
+VO: Step six. The thundering herd. A push notification goes out, and six hundred phones open the app in the same second. And when requests fail, every phone retries after exactly one second, all together. That's a retry storm, part sixteen.
+SCREEN: Clip from Part 16 (retry storm).
+
+30
+VO: First, without protection. I'll run the herd with fixed retries on step five.
+RECORD: B07_step6_before — Terminal (still on step 5):  .\scripts\load-test.ps1 herd   Dashboard visible. Show the k6 summary (failed requests, durations, iterations).
+
+31
+VO: Now step six. The server gets a rate limiter: a token bucket per user, and a cap on requests in flight. Extra requests get four twenty-nine, too many requests, with a Retry-After header. And the clients retry with exponential backoff and random jitter.
+RECORD: B07_step6_code — VS Code: Program.cs (the AddRateLimiter block), then loadtest/herd.js (the RETRY=jitter branch). Then:  .\scripts\run-step.ps1 6   then  .\scripts\load-test.ps1 herd -Env RETRY=jitter
+
+==================================================
+FILE 4 — STEPS 6 (result) - 8 (lines 32-42)
+==================================================
+
+32
+VO: The server stays healthy. Some requests are told to wait, and the retries spread out instead of arriving in waves. Everyone gets in, just not all in the same second.
+SCREEN: Before/after cards: 5xx errors vs 429s, the 429 chart.
+
+33
+VO: Step seven. Back to the avalanche. The fix is one line of maths: random jitter on every T-T-L. Sixty seconds becomes anything from forty-five to seventy-five.
+RECORD: B08_step7_code — VS Code: Caching/TtlJitter.cs, then HybridCacheStrategy.cs (the "steps.TtlJitter" line). Then:  .\scripts\run-step.ps1 7   → Dashboard "Warm cache" →  .\scripts\load-test.ps1 avalanche
+
+34
+VO: Same warm-up, same traffic. This time, there's no wall. The expiries are spread out, and the database load stays smooth.
+SCREEN: Side by side: step 4 chart (spike) vs step 7 chart (smooth). Clip from Part 17 (jitter histogram).
+
+35
+VO: Step eight. Cache penetration. A bot asks for posts that don't exist. The cache only stores things that exist, so every fake request goes straight to the database.
+SCREEN: Clip from Part 18 (bot + fake IDs).
+
+36
+VO: Let's try it by hand first. A real post is fast the second time. A fake post, like nine nine nine nine nine nine nine nine, is a miss every single time.
+RECORD: B09_step8_manual — still on step 7. Browser: "Open a post by ID": type 12345, Open, Open again (MISS then HIT). Then 99999999, Open, Open, Open (MISS, MISS, MISS · 404).
+
+37
+VO: Now the bot, with a hundred fake requests at a time.
+RECORD: B09_step8_before — Dashboard visible:  .\scripts\load-test.ps1 penetration
+
+38
+VO: Every one reaches the database. Three fixes from part eighteen. One, validate early. Two, cache the not-found answer with a short T-T-L, that's null caching. Three, a Bloom filter: a small bit array that knows all real post I-Ds. If it says no, the I-D definitely doesn't exist, and we answer four-oh-four without touching the cache or the database.
+RECORD: B09_step8_code — VS Code: Services/PostService.cs (GetAsync: validate, Bloom, null caching), then Caching/BloomFilter.cs.
+
+39
+VO: Step eight. First, a bot that repeats the same fifty fake I-Ds: null caching handles it. Then random fake I-Ds: the Bloom filter stops them at the gate.
+RECORD: B09_step8_after — .\scripts\run-step.ps1 8   then  .\scripts\load-test.ps1 penetration -Env FAKE=repeat   then  .\scripts\load-test.ps1 penetration   Dashboard visible. Then in the browser open 99999999 twice (now NONE/HIT, 404, very fast).
+
+40
+VO: The database barely notices the bot now. And here's the trap from part eighteen's question: when a new post is created, we add its I-D to the filter right away, otherwise real posts would get four-oh-four.
+RECORD: B09_step8_create — VS Code: PostService.CreateAsync (the "bloom.Add(id)" line). Browser: write a chirp, then open its new ID (shown under the post as "post #...") → found.
+
+41
+VO: Step nine. Fan-in and fan-out. First, fan-in. Remember the N plus one in our feed? One query for the posts, then one query per author. Fan-in means many requests merged into one. Here, twenty author lookups become one query with "where I-D equals any".
+RECORD: B10_step9_fanin — VS Code: FeedService.AttachAuthorsAsync (both branches), then Sql.cs (UsersByIds).
+SCREEN: Clip from Part 19 (batching).
+
+42
+VO: And HybridCache already gave us the other kind of fan-in: identical requests for the same key share one database call.
+SCREEN: Card: "N+1: 21 queries → batched: 2 queries per feed miss".
+
+==================================================
+FILE 5 — STEPS 9 (fan-out) - 10 (lines 43-52)
+==================================================
+
+43
+VO: Now fan-out. The home page needs four things: my profile, my feed, trending, and who to follow. Before step nine, we call them one after another, so the times add up. And who-to-follow is slow one time in twenty.
+RECORD: B10_step9_before — still on step 8. Browser: click "Load whole page (/api/home)" 5–6 times; one of them takes over 2 seconds (shown in the request list). Then:  .\scripts\load-test.ps1 home   and show p95/p99 in the summary.
+
+44
+VO: Step nine calls all four in parallel, with Task-When-All, so the page takes as long as the slowest call, not the sum. And the optional, slow call gets a three-hundred-millisecond timeout with a fallback. That's tail latency from part twenty.
+RECORD: B10_step9_code — VS Code: Services/HomeService.cs (the parallel branch, WithTimeout). Then:  .\scripts\run-step.ps1 9   → Browser: "Load whole page" several times (notes say "parallel", sometimes "timed out → fallback") →  .\scripts\load-test.ps1 home
+
+45
+VO: The slow call can't hold the page hostage anymore. The p ninety-nine drops, because one slow service no longer decides the whole page.
+SCREEN: Cards: home p99, step 8 vs step 9. Clip from Part 20 (tail latency).
+
+46
+VO: Step ten. Fan-out on write versus fan-out on read. This is how real feeds work. So far, our feed is pulled at read time: every open runs the big query. With fan-out on write, when someone posts, we push the post I-D into every follower's timeline, a Redis list. Reading becomes one list read.
+SCREEN: Clip from Part 21 (push vs pull).
+
+47
+VO: But we have celebrities with thousands of followers. Pushing to all of them would be thousands of writes for one post. So we use the hybrid: normal users push, celebrities are pulled at read time, and the two are merged.
+RECORD: B11_step10_code — VS Code: Services/TimelineService.cs: FanOutOnWriteAsync (the IsCelebrity check, LPUSH + LTRIM), then ReadAsync (list + celebrity pull + merge).
+
+48
+VO: Let's run it with people posting and reading at the same time.
+RECORD: B11_step10_load — .\scripts\run-step.ps1 10   then  .\scripts\load-test.ps1 timeline   Dashboard visible. Then Browser: post a chirp as the current user, click "switch user"... (optional) and refresh the feed.
+
+49
+VO: Reads come straight from the ready-made timelines, and the heavy feed query is gone from the hot path. The price is extra writes when normal users post, which is cheap, because they have few followers.
+SCREEN: Card: "feed = 1 Redis list read + cached posts". Redis memory tile growing a little.
+
+50
+VO: Let's peek inside Redis. Each user has a list of post I-Ds, newest first, trimmed to two hundred.
+RECORD: B11_step10_redis — Terminal:  docker compose exec redis redis-cli   then type:  KEYS tl:*   then pick one key from the list, e.g.  LRANGE tl:1234 0 9   then  exit
+
+51
+VO: That's the same design big social apps use: push for most people, pull for the famous ones.
+SCREEN: Diagram from Part 21 (hybrid).
+
+52
+VO: Step eleven. Production. Rule one from part twenty-three: Redis will go down one day. What happens to our app when it does?
+SCREEN: Clip from Part 23 (Redis down).
+
+==================================================
+FILE 6 — STEP 11 + OUTRO (lines 53-60)
+==================================================
+
+53
+VO: First, on step ten, with no protection. I'll start the traffic, and stop Redis in the middle.
+RECORD: B12_step11_before — still on step 10. Terminal 1:  .\scripts\load-test.ps1 mixed   After ~20 s, Terminal 2:  .\scripts\redis-down.ps1   Watch errors and latency for ~20 s, then  .\scripts\redis-up.ps1
+
+54
+VO: Requests start failing or waiting on Redis timeouts. A cache outage turned into a site outage. That's the mistake we must not make.
+SCREEN: Card: errors and p99 during the outage.
+
+55
+VO: Step eleven wraps Redis in a small safety layer. If Redis fails, we treat it as a cache miss, and we stop calling it for ten seconds, a tiny circuit breaker. HybridCache keeps serving from memory, and the database is protected by its connection limit.
+RECORD: B12_step11_code — VS Code: Caching/SafeDistributedCache.cs (the Trip method and "Open" check), then Program.cs (steps.ResilientRedis line).
+
+56
+VO: Same test, step eleven.
+RECORD: B12_step11_after — .\scripts\run-step.ps1 11   Terminal 1:  .\scripts\load-test.ps1 mixed   after ~20 s Terminal 2:  .\scripts\redis-down.ps1   … ~20 s …  .\scripts\redis-up.ps1   Dashboard visible the whole time (Redis tile shows DOWN).
+
+57
+VO: Redis is down, and the app is still up. The hit ratio dips, the database works a little harder, but users keep getting answers. And when Redis comes back, it fills up again on its own.
+SCREEN: Side-by-side: step 10 outage vs step 11 outage.
+
+58
+VO: And that's the last production rule: measure everything. This dashboard is what you'd build with real monitoring tools: hit ratio, latency, database load, errors and memory, with alerts when they move.
+RECORD: B12_dashboard — Dashboard full screen for 10 seconds with traffic running (.\scripts\load-test.ps1 mixed).
+
+59
+VO: Let's look back. We started with no cache, and the app broke. Memory cache made it fast, but stale across servers. Redis gave us one shared cache. HybridCache added speed and stampede protection. Then warming, a distributed lock, rate limits with backoff, T-T-L jitter, null caching with a Bloom filter, fan-in, fan-out, push timelines, and finally, surviving a Redis outage. Every topic from the series, in one real app.
+SCREEN: The 12-step roadmap with all ticks, and the final before/after card: step 0 vs step 11 (DB queries/s, p99, errors).
+
+60
+VO: The full code is on GitHub, the link is in the description, so clone it and try every step yourself. Comment P-D-F, and I'll share the caching handbook. If this helped you, like the video, share it with a friend who's preparing for interviews, and subscribe to The DotNet Office for more system design.
+SCREEN: GitHub card, handbook PDF card, Like/Share/Subscribe end card.
+
+==================================================
+TITLE + THUMBNAIL + DESCRIPTION
+==================================================
+YouTube title options:
+  1. Caching in a Real App: ASP.NET Core + Angular + Redis, From Broken to Fast (Load Tested) | DotNetOffice Chirp
+  2. I Built a Twitter-Style App and Added Every Caching Technique (Redis, HybridCache, Bloom Filter) | .NET
+Thumbnail text: "NO CACHE → BROKEN" (red) vs "12 CACHING FIXES" (green) + "ASP.NET CORE · ANGULAR · REDIS" + dashboard screenshot.
+
+Description:
+We build DotNetOffice Chirp, a Twitter-style app, and fix it step by step with every caching technique:
+memory cache, Redis, HybridCache, eviction, warming, distributed locks, rate limiting with backoff + jitter,
+TTL jitter, null caching, Bloom filters, fan-in, fan-out, push timelines, and surviving a Redis outage.
+Every step is load tested with k6 and measured on a live dashboard.
+
+💻 Code: https://github.com/theDotNetOffice/DotNetOffice-Chirp
+▶ Part A, Caching End to End (all 23 topics): [link]
+📘 Caching Interview Handbook (PDF): [link]
+
+Chapters (times filled in after the edit)
+00:00 Intro · Setup · Step 0 No cache · Step 1 Memory cache · Step 2 Redis · Step 3 HybridCache ·
+Step 4 Eviction + warming · Step 5 Hot key, breakdown, stampede · Step 6 Thundering herd ·
+Step 7 Avalanche (TTL jitter) · Step 8 Penetration (null caching + Bloom filter) · Step 9 Fan-in + fan-out ·
+Step 10 Fan-out on write vs read · Step 11 Production: Redis down · Recap
+
+#aspnetcore #redis #caching #angular #systemdesign #dotnet
