@@ -164,6 +164,41 @@ def home_clicks(page, folder, n=6):
     shot(page, folder, "home")
 
 
+def headers(path, uid):
+    req = urllib.request.Request(BASE + path, headers={"X-User-Id": str(uid)})
+    with urllib.request.urlopen(req, timeout=10) as r:
+        r.read()
+        return r.status, {k: v for k, v in r.headers.items()}
+
+
+def run12(b):
+    """STEP 12 bonus: edge cache, write-behind likes, our own LRU."""
+    set_step(11)
+    load_clip(b, "likes", "B13_step11_likes_before", env=("DURATION=35s",))
+    likes = lambda: sh("docker compose exec -T postgres psql -U chirp -d chirp -tAc 'select likes from posts where id=1'", check=False, capture=True).stdout.strip()
+    (OUT / "B13_step11_likes_before" / "db.txt").write_text(f"likes_after {likes()}\n")
+    set_step(12)
+    # the edge cache, by hand: two requests, look at the headers
+    txt = ""
+    for i in range(2):
+        st, h = headers("/api/trending", 100 + i)
+        txt += f"PS C:\\DotNetOffice-Chirp> curl.exe -sI http://localhost:8080/api/trending\nHTTP/1.1 {st} OK\n"
+        for k in ("Cache-Control", "X-Edge-Cache", "X-Served-By", "X-Cache", "X-Elapsed-Ms"):
+            if k in h: txt += f"{k}: {h[k]}\n"
+        txt += "\n"; time.sleep(0.5)
+    d = OUT / "B13_step12_edge_curl"; d.mkdir(parents=True, exist_ok=True); (d / "curl.txt").write_text(txt)
+    load_clip(b, "edge", "B13_step12_edge", env=("DURATION=40s",))
+    before = likes()
+    load_clip(b, "likes", "B13_step12_likes", env=("DURATION=35s",))
+    time.sleep(3)
+    r = sh("docker compose logs --no-log-prefix api1 api2 2>&1 | grep 'write-behind' | tail -6", check=False, capture=True)
+    (OUT / "B13_step12_likes" / "db.txt").write_text(f"likes_before {before}\nlikes_after {likes()}\n")
+    (OUT / "B13_step12_likes" / "flush_log.txt").write_text(r.stdout or "")
+    load_clip(b, "lru", "B13_step12_lru", env=("DURATION=40s",))
+    try: (OUT / "B13_step12_lru" / "metrics.json").write_text(json.dumps([get("/m1/api/metrics"), get("/m2/api/metrics")]))
+    except Exception as ex: log("metrics", ex)
+
+
 def main():
     only = set(sys.argv[1:])
     sh("docker compose up -d --build")
@@ -177,6 +212,9 @@ def main():
         b = pw.chromium.launch()
 
         def want(x): return not only or x in only
+
+        if only == {"12"}:
+            run12(b); b.close(); log("ALL DONE"); return
 
         # ---------- STEP 0 ----------
         set_step(0)
