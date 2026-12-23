@@ -1,0 +1,7 @@
+11:14:13 $ docker compose up -d --build
+11:15:08 waiting for the seed
+11:15:45 $ docker compose up -d --force-recreate api1 api2
+11:15:46 $ docker compose exec -T redis redis-cli FLUSHALL
+11:15:52 STEP 3 {'step': 3, 'name': 'HybridCache (L1 memory + L2 Redis)', 'instance': 'api2', 'cache': 'hybrid'}
+11:16:18 ui clip B00_social
+11:16:18 ALL DONE
