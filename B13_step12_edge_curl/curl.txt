@@ -1,0 +1,16 @@
+PS C:\DotNetOffice-Chirp> curl.exe -sI http://localhost:8080/api/trending
+HTTP/1.1 200 OK
+Cache-Control: public, max-age=5
+X-Edge-Cache: MISS
+X-Served-By: api1
+X-Cache: HIT
+X-Elapsed-Ms: 2
+
+PS C:\DotNetOffice-Chirp> curl.exe -sI http://localhost:8080/api/trending
+HTTP/1.1 200 OK
+Cache-Control: public, max-age=5
+X-Edge-Cache: HIT
+X-Served-By: api1
+X-Cache: HIT
+X-Elapsed-Ms: 2
+
