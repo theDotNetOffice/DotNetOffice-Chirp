@@ -9,6 +9,9 @@ namespace Chirp.Api.Services;
 /// </summary>
 public sealed class PostService(Db db, ICacheStrategy cache, Steps steps, BloomFilter bloom, TimelineService timeline, UserService users)
 {
+    // STEP 12 (Part 11): our own LRU, a tiny cache for the hottest posts, in front of everything else
+    public readonly LruCache<long, FeedItem> Lru = new(capacity: 500, ttl: TimeSpan.FromSeconds(5));
+
     public static readonly TimeSpan Ttl = TimeSpan.FromSeconds(60);
     public static readonly TimeSpan NotFoundTtl = TimeSpan.FromSeconds(30);
 
@@ -18,6 +21,15 @@ public sealed class PostService(Db db, ICacheStrategy cache, Steps steps, BloomF
     public async Task<FeedItem?> GetAsync(long id, CancellationToken ct = default)
     {
         var key = $"post:{id}";
+
+        if (steps.OwnLru && Lru.TryGet(id, out var hot)) { RequestTrace.Hit(); return hot; }
+        var item = await GetCachedAsync(id, key, ct);
+        if (steps.OwnLru && item is not null) Lru.Set(id, item);
+        return item;
+    }
+
+    async Task<FeedItem?> GetCachedAsync(long id, string key, CancellationToken ct)
+    {
 
         if (!steps.PenetrationProtection)
         {

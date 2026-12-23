@@ -1,6 +1,6 @@
 # Usage:  .\scripts\run-step.ps1 3
-# Switches DotNetOffice Chirp to a demo step (0..11), restarts the API servers and opens the app + dashboard.
-param([Parameter(Mandatory = $true)][ValidateRange(0, 11)][int]$Step)
+# Switches DotNetOffice Chirp to a demo step (0..12), restarts the API servers and opens the app + dashboard.
+param([Parameter(Mandatory = $true)][ValidateRange(0, 12)][int]$Step)
 $root = Split-Path $PSScriptRoot -Parent
 Set-Location $root
 $names = @('No cache','Memory cache (cache-aside)','Redis distributed cache','HybridCache (L1 memory + L2 Redis)','Eviction + cache warming',

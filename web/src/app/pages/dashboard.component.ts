@@ -7,7 +7,8 @@ interface Agg {
   step: number; stepName: string; instancesUp: string[];
   rps: number; dbQps: number; hits: number; misses: number; errors: number; rejected: number;
   hitRatio: number; p50: number; p95: number; p99: number; redisMb: number | null; rebuildsTotal: number;
-  series: { rps: number[]; db: number[]; hitRatio: number[]; errors: number[]; rejected: number[]; rebuilds: number[] };
+  likesPerSec: number; likesTotal: number; pendingLikes: number | null; lru: { size: number; capacity: number; hits: number; evictions: number } | null;
+  series: { rps: number[]; db: number[]; hitRatio: number[]; errors: number[]; rejected: number[]; rebuilds: number[]; likes: number[] };
 }
 
 @Component({
@@ -30,6 +31,14 @@ interface Agg {
       <div class="tile"><div class="k">Trending rebuilds</div><div class="v">{{ m.rebuildsTotal | number }}</div><div class="s">total since start</div></div>
       <div class="tile"><div class="k">Redis memory</div><div class="v">{{ m.redisMb === null ? 'DOWN' : (m.redisMb | number:'1.0-1') + ' MB' }}</div></div>
     </div>
+    @if (m.step >= 12) {
+      <div class="tiles">
+        <div class="tile"><div class="k">Likes / s</div><div class="v">{{ m.likesPerSec | number }}</div><div class="s">total {{ m.likesTotal | number }}</div></div>
+        <div class="tile"><div class="k">Likes waiting in Redis</div><div class="v">{{ m.pendingLikes ?? '–' }}</div><div class="s">posts, flushed every 2 s</div></div>
+        <div class="tile"><div class="k">Our LRU: hits</div><div class="v" [class.good]="(m.lru?.hits ?? 0) > 0">{{ m.lru?.hits ?? 0 | number }}</div><div class="s">{{ m.lru?.size ?? 0 }} / {{ m.lru?.capacity ?? 0 }} items</div></div>
+        <div class="tile"><div class="k">Our LRU: evictions</div><div class="v">{{ m.lru?.evictions ?? 0 | number }}</div><div class="s">least recently used removed</div></div>
+      </div>
+    }
     <div class="charts">
       @for (c of charts; track c.key) {
         <div class="card chart">
@@ -79,7 +88,13 @@ export class DashboardComponent implements OnInit, OnDestroy {
       p50: Math.max(...ms.map(m => m.p50)), p95: Math.max(...ms.map(m => m.p95)), p99: Math.max(...ms.map(m => m.p99)),
       redisMb: ms[0].redisUsedMb ?? null,
       rebuildsTotal: ms.reduce((s, m) => s + m.totals.trendingRebuilds, 0),
-      series: { rps: sumSeries('rps'), db: sumSeries('db'), hitRatio: ratio, errors: sumSeries('errors'), rejected: sumSeries('rejected'), rebuilds: sumSeries('rebuilds') }
+      likesPerSec: ms.reduce((s, m) => s + (m.series.likes?.at(-1) ?? 0), 0),
+      likesTotal: ms.reduce((s, m) => s + (m.totals.likes ?? 0), 0),
+      pendingLikes: ms[0].extra?.pendingLikes ?? null,
+      lru: ms.some(m => m.extra?.lru) ? {
+        size: ms.reduce((s, m) => s + (m.extra?.lru?.size ?? 0), 0), capacity: ms.reduce((s, m) => s + (m.extra?.lru?.capacity ?? 0), 0),
+        hits: ms.reduce((s, m) => s + (m.extra?.lru?.hits ?? 0), 0), evictions: ms.reduce((s, m) => s + (m.extra?.lru?.evictions ?? 0), 0) } : null,
+      series: { rps: sumSeries('rps'), db: sumSeries('db'), hitRatio: ratio, errors: sumSeries('errors'), rejected: sumSeries('rejected'), rebuilds: sumSeries('rebuilds'), likes: sumSeries('likes') }
     };
   }
 

@@ -13,12 +13,12 @@ public sealed class Metrics
     sealed class Bucket
     {
         public long Second;
-        public long Requests, DbQueries, Hits, Misses, Errors, Rejected, Rebuilds;
+        public long Requests, DbQueries, Hits, Misses, Errors, Rejected, Rebuilds, Likes;
     }
 
     readonly Bucket[] _buckets = Enumerable.Range(0, Window).Select(_ => new Bucket()).ToArray();
     readonly ConcurrentQueue<(long ms, double latency)> _latencies = new();
-    long _totalDb, _totalHits, _totalMisses, _totalRebuilds, _totalRequests;
+    long _totalDb, _totalHits, _totalMisses, _totalRebuilds, _totalRequests, _totalLikes;
 
     static long NowSec => DateTimeOffset.UtcNow.ToUnixTimeSeconds();
 
@@ -32,7 +32,7 @@ public sealed class Metrics
             {
                 if (b.Second != now)
                 {
-                    b.Requests = b.DbQueries = b.Hits = b.Misses = b.Errors = b.Rejected = b.Rebuilds = 0;
+                    b.Requests = b.DbQueries = b.Hits = b.Misses = b.Errors = b.Rejected = b.Rebuilds = b.Likes = 0;
                     b.Second = now;
                 }
             }
@@ -57,7 +57,9 @@ public sealed class Metrics
     /// <summary>A rebuild of the hot "trending" key (used in the stampede demo).</summary>
     public void Rebuild() { Interlocked.Increment(ref Current().Rebuilds); Interlocked.Increment(ref _totalRebuilds); }
 
-    public object Snapshot(Steps steps, double? redisUsedMb)
+    public void Like() { Interlocked.Increment(ref Current().Likes); Interlocked.Increment(ref _totalLikes); }
+
+    public object Snapshot(Steps steps, double? redisUsedMb, object? extra = null)
     {
         var now = NowSec;
         // last complete second and the 120-second series (oldest first)
@@ -76,6 +78,7 @@ public sealed class Metrics
         var errors = Series(b => b.Errors);
         var rejected = Series(b => b.Rejected);
         var rebuilds = Series(b => b.Rebuilds);
+        var likes = Series(b => b.Likes);
 
         // latency percentiles over the last 5 seconds
         var cutoff = Environment.TickCount64 - 5000;
@@ -97,9 +100,10 @@ public sealed class Metrics
             p95 = Math.Round(P(0.95), 1),
             p99 = Math.Round(P(0.99), 1),
             samples = recent.Length,
-            totals = new { requests = _totalRequests, db = _totalDb, hits = _totalHits, misses = _totalMisses, trendingRebuilds = _totalRebuilds },
+            totals = new { requests = _totalRequests, db = _totalDb, hits = _totalHits, misses = _totalMisses, trendingRebuilds = _totalRebuilds, likes = _totalLikes },
             redisUsedMb,
-            series = new { rps, db, hits, misses, errors, rejected, rebuilds }
+            extra,
+            series = new { rps, db, hits, misses, errors, rejected, rebuilds, likes }
         };
     }
 }

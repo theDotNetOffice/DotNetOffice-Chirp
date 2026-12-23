@@ -51,6 +51,8 @@ builder.Services.AddSingleton<FeedService>();
 builder.Services.AddSingleton<TrendingService>();
 builder.Services.AddSingleton<PostService>();
 builder.Services.AddSingleton<HomeService>();
+builder.Services.AddSingleton<LikeService>();
+builder.Services.AddHostedService<LikeFlusher>();
 builder.Services.AddSingleton<CacheWarmer>();
 builder.Services.AddHostedService<StartupJobs>();
 builder.Services.AddHostedService<TrendingRefresher>();
@@ -97,7 +99,12 @@ api.MapGet("/step", () => new { step = steps.Current, name = steps.Name, instanc
 
 api.MapGet("/feed/{userId:int}", (int userId, FeedService feed, CancellationToken ct) => feed.GetFeedAsync(userId, ct));
 
-api.MapGet("/trending", (TrendingService trending, CancellationToken ct) => trending.GetAsync(ct));
+api.MapGet("/trending", async (HttpContext http, TrendingService trending, CancellationToken ct) =>
+{
+    // STEP 12 (Part 2): the same answer for everyone for a few seconds -> let the browser and the edge keep it
+    if (steps.HttpCaching) http.Response.Headers.CacheControl = "public, max-age=5";
+    return await trending.GetAsync(ct);
+});
 
 api.MapGet("/home/{userId:int}", (int userId, HomeService home, CancellationToken ct) => home.GetAsync(userId, ct));
 
@@ -117,6 +124,12 @@ api.MapGet("/posts/hot-ids", (Db db, CancellationToken ct) => db.QueryAsync<long
 api.MapGet("/posts/{id:long}", async (long id, PostService posts, CancellationToken ct) =>
     await posts.GetAsync(id, ct) is { } p ? Results.Ok(p) : Results.NotFound());
 
+api.MapPost("/posts/{id:long}/like", async (long id, LikeService likes, CancellationToken ct) =>
+{
+    await likes.LikeAsync(id, ct);
+    return Results.Accepted();
+});
+
 api.MapPost("/posts", async (NewPost body, PostService posts, CancellationToken ct) =>
 {
     if (string.IsNullOrWhiteSpace(body.Text) || body.Text.Length > 280) return Results.BadRequest("1 to 280 characters");
@@ -133,7 +146,7 @@ api.MapPost("/admin/flush", async (IConnectionMultiplexer redis, IMemoryCache me
     return Results.Ok(new { flushed = true, note = "HybridCache L1 copies expire within 10 s (or restart the API)" });
 });
 
-api.MapGet("/metrics", async (Metrics metrics, IConnectionMultiplexer redis) =>
+api.MapGet("/metrics", async (Metrics metrics, IConnectionMultiplexer redis, LikeService likes, PostService posts) =>
 {
     double? usedMb = null;
     try
@@ -144,7 +157,8 @@ api.MapGet("/metrics", async (Metrics metrics, IConnectionMultiplexer redis) =>
         if (double.TryParse(used, out var bytes)) usedMb = Math.Round(bytes / 1024 / 1024, 1);
     }
     catch { /* Redis down: dashboard shows it */ }
-    return Results.Ok(metrics.Snapshot(steps, usedMb));
+    object? extra = steps.Current >= 12 ? new { pendingLikes = await likes.PendingAsync(), lru = posts.Lru.Stats() } : null;
+    return Results.Ok(metrics.Snapshot(steps, usedMb, extra));
 });
 
 app.MapGet("/health", () => "ok");
