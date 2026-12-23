@@ -5,7 +5,7 @@ $root = Split-Path $PSScriptRoot -Parent
 Set-Location $root
 $names = @('No cache','Memory cache (cache-aside)','Redis distributed cache','HybridCache (L1 memory + L2 Redis)','Eviction + cache warming',
   'Hot key, breakdown and stampede','Thundering herd: rate limit + backoff','Avalanche: TTL jitter','Penetration: null caching + Bloom filter',
-  'Fan-in + fan-out','Fan-out on write vs read (timeline)','Production: Redis down + monitoring')
+  'Fan-in + fan-out','Fan-out on write vs read (timeline)','Production: Redis down + monitoring','Bonus: edge cache, write-behind, our own LRU')
 (Get-Content .env) -replace '^CHIRP_STEP=.*', "CHIRP_STEP=$Step" | Set-Content .env
 Write-Host "STEP $Step : $($names[$Step])" -ForegroundColor Yellow
 docker compose up -d --build postgres redis web
